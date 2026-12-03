@@ -110,11 +110,19 @@ const DockingPage = (): ReactNode => {
               ))}
             </select>
           </label>
-          <Button icon={<Grid2x2 size={14} />} onClick={handleToggleDropZones}>
-            {showDropZones ? "Hide drop zones" : "Show drop zones"}
+          <Button
+            icon={<Grid2x2 size={14} />}
+            onClick={handleToggleDropZones}
+            pressed={showDropZones}
+          >
+            Drop zones
           </Button>
-          <Button icon={<PanelsLeftBottom size={14} />} onClick={handleToggleEdgeDocking}>
-            {edgeDocking ? "Turn off edge docking" : "Turn on edge docking"}
+          <Button
+            icon={<PanelsLeftBottom size={14} />}
+            onClick={handleToggleEdgeDocking}
+            pressed={edgeDocking}
+          >
+            Edge docking
           </Button>
           <Button icon={<RotateCcw size={14} />} onClick={handleReset}>
             Reset layout

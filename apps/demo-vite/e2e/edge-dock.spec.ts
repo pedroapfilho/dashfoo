@@ -46,7 +46,7 @@ test("a tab dropped at the layout's bottom edge docks as a full-width bottom pan
 test("with edge docking off, the same drop splits the tabset under the pointer", async ({
   page,
 }) => {
-  await page.getByRole("button", { name: "Turn off edge docking" }).click();
+  await page.getByRole("button", { name: "Edge docking" }).click();
   const layout = await box(rootRow(page));
 
   await dragElementTo(

@@ -107,7 +107,7 @@ const RootLayout = (): ReactNode => {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <div className="bg-surface-subtle text-foreground-primary dark:bg-surface-deep dark:text-foreground-inverse flex h-dvh w-full flex-col overflow-hidden">
+    <div className="bg-surface-subtle text-foreground-primary dark:bg-surface-deep dark:text-foreground-inverse relative flex h-dvh w-full flex-col overflow-hidden">
       <header className="border-border-default dark:border-border-inverse-faint dark:bg-surface-inverse flex shrink-0 items-center gap-3 border-b bg-white px-3 py-1.5 sm:px-4">
         <Link aria-label="Homepage" className="shrink-0 pr-1" to="/">
           <img
@@ -173,7 +173,7 @@ const RootLayout = (): ReactNode => {
       {menuOpen ? (
         <nav
           aria-label="Demo pages"
-          className="border-border-default dark:border-border-inverse-subtle flex shrink-0 flex-wrap gap-2 border-b p-3 lg:hidden"
+          className="border-border-default dark:border-border-inverse-subtle bg-surface-subtle dark:bg-surface-deep absolute inset-x-0 top-14 z-20 flex flex-wrap gap-2 border-b p-3 lg:hidden"
           id="demo-mobile-nav"
         >
           {NAV.map((item) => (

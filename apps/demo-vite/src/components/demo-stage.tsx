@@ -5,14 +5,17 @@ const Button = ({
   disabled = false,
   icon,
   onClick,
+  pressed,
 }: {
   children: ReactNode;
   disabled?: boolean;
   icon?: ReactNode;
   onClick: () => void;
+  pressed?: boolean;
 }): ReactNode => (
   <button
-    className="border-border-default text-foreground-secondary hover:border-border-strong dark:border-border-inverse-subtle dark:bg-surface-inverse dark:text-foreground-pale dark:hover:border-border-inverse inline-flex min-h-11 items-center gap-1.5 rounded-md border bg-white px-2.5 py-1.5 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-0"
+    aria-pressed={pressed}
+    className="aria-pressed:bg-surface-muted dark:aria-pressed:bg-surface-raised-inverse border-border-default text-foreground-secondary hover:border-border-strong dark:border-border-inverse-subtle dark:bg-surface-inverse dark:text-foreground-pale dark:hover:border-border-inverse inline-flex min-h-11 items-center gap-1.5 rounded-md border bg-white px-2.5 py-1.5 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-0"
     disabled={disabled}
     onClick={onClick}
     type="button"

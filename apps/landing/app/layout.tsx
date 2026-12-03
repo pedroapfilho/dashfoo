@@ -60,6 +60,11 @@ export const metadata: Metadata = {
   },
 };
 
+const HERO_FONT = new URL(
+  "@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2",
+  import.meta.url,
+).pathname;
+
 const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem("dashfoo:landing:theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches)){document.documentElement.dataset.dashfooTheme="dark";}}catch(e){}})();`;
 
 const RootLayout = ({ children }: { children: ReactNode }) => (
@@ -67,6 +72,7 @@ const RootLayout = ({ children }: { children: ReactNode }) => (
     <head>
       {/* oxlint-disable-next-line react/no-danger -- a static inline script sets the theme before first paint to avoid a flash */}
       <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      <link as="font" crossOrigin="" href={HERO_FONT} rel="preload" type="font/woff2" />
     </head>
     <body className="bg-background text-foreground isolate flex min-h-dvh flex-col font-sans">
       {/* A sticky header and a 480px interactive demo sit before any prose, so
