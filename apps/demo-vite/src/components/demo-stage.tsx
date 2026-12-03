@@ -15,7 +15,7 @@ const Button = ({
 }): ReactNode => (
   <button
     aria-pressed={pressed}
-    className="active:bg-surface-muted dark:active:bg-surface-raised-inverse aria-pressed:bg-surface-muted dark:aria-pressed:bg-surface-raised-inverse border-border-default text-foreground-secondary hover:border-border-strong dark:border-border-inverse-subtle dark:bg-surface-inverse dark:text-foreground-pale dark:hover:border-border-inverse inline-flex min-h-11 items-center gap-1.5 rounded-md border bg-white px-2.5 py-1.5 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-0"
+    className="active:bg-surface-muted dark:active:bg-surface-raised-inverse aria-pressed:bg-surface-muted dark:aria-pressed:bg-surface-raised-inverse border-border-default text-foreground-secondary hover:border-border-strong dark:border-border-inverse-subtle dark:bg-surface-inverse dark:text-foreground-pale dark:hover:border-border-inverse inline-flex min-h-11 items-center gap-1.5 rounded-md border bg-white px-2.5 py-1.5 text-xs transition duration-150 ease-out active:scale-97 disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100 sm:min-h-0"
     disabled={disabled}
     onClick={onClick}
     type="button"

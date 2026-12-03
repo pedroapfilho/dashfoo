@@ -10,8 +10,8 @@
 
 @media (prefers-reduced-motion: no-preference) {
   @keyframes reading-progress {
-    from {
-      width: 0%;
+    to {
+      scale: 1 1;
     }
   }
 
