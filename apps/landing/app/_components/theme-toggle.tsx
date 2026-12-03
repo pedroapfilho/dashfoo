@@ -2,7 +2,7 @@
 
 import { Moon, Sun } from "lucide-react";
 import type { ReactNode } from "react";
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 const THEME_KEY = "dashfoo:landing:theme";
 const THEME_EVENT = "dashfoo:theme-change";
@@ -20,6 +20,13 @@ const getServerSnapshot = (): boolean => false;
 
 const ThemeToggle = (): ReactNode => {
   const dark = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+
+  // The manual choice can disagree with the system scheme the meta tags key on.
+  useEffect(() => {
+    for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+      meta.setAttribute("content", dark ? "#0a0a0a" : "#ffffff");
+    }
+  }, [dark]);
 
   const handleToggle = (): void => {
     const next = !dark;

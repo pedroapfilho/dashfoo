@@ -31,7 +31,7 @@ const WidgetCard = ({
 
   return (
     <div
-      className="border-border-default text-foreground-secondary dark:border-border-inverse-subtle dark:bg-surface-inverse dark:text-foreground-pale flex shrink-0 cursor-grab touch-none items-center gap-2 rounded-md border bg-white py-1.5 pr-1.5 pl-2.5 text-xs select-none"
+      className="border-border-default text-foreground-secondary dark:border-border-inverse-subtle dark:bg-surface-inverse dark:text-foreground-pale flex shrink-0 cursor-grab touch-pan-x items-center gap-2 rounded-md border bg-white py-1.5 pr-1.5 pl-2.5 text-xs select-none md:touch-none"
       data-testid={`widget-${widget.component}`}
       ref={ref}
     >

@@ -11,7 +11,7 @@ const Notes = (): ReactNode => {
       Notes: switch tabs and come back; your text stays here.
       <textarea
         aria-label="Workspace notes"
-        className="border-border-strong dark:border-border-inverse min-h-24 flex-1 resize-y rounded-md border bg-transparent p-3"
+        className="border-border-strong dark:border-border-inverse min-h-24 flex-1 resize-y rounded-md border bg-transparent p-3 text-base sm:text-sm"
         onChange={(event) => {
           setNotes(event.target.value);
         }}

@@ -2,7 +2,7 @@ import "@dashfoo/react/styles.css";
 import "@fontsource-variable/geist-mono/index.css";
 import "@/app/global.css";
 
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
 import { Footer } from "./_components/footer";
@@ -60,6 +60,13 @@ export const metadata: Metadata = {
   },
 };
 
+export const viewport: Viewport = {
+  themeColor: [
+    { color: "#ffffff", media: "(prefers-color-scheme: light)" },
+    { color: "#0a0a0a", media: "(prefers-color-scheme: dark)" },
+  ],
+};
+
 const HERO_FONT = new URL(
   "@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2",
   import.meta.url,
@@ -74,7 +81,7 @@ const RootLayout = ({ children }: { children: ReactNode }) => (
       <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       <link as="font" crossOrigin="" href={HERO_FONT} rel="preload" type="font/woff2" />
     </head>
-    <body className="bg-background text-foreground isolate flex min-h-dvh flex-col font-sans">
+    <body className="bg-background text-foreground isolate flex min-h-svh flex-col font-sans">
       {/* A sticky header and a 480px interactive demo sit before any prose, so
           keyboard users get a way past both. */}
       <a

@@ -53,6 +53,23 @@ html[data-dashfoo-theme="dark"] {
   color-scheme: dark;
 }
 
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+a,
+button,
+select,
+summary {
+  touch-action: manipulation;
+}
+
+button,
+summary {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;

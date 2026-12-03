@@ -27,6 +27,23 @@ html {
   scrollbar-gutter: stable;
 }
 
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+a,
+button,
+select,
+summary {
+  touch-action: manipulation;
+}
+
+button,
+summary {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 :root {
   --primary: oklch(0.205 0 0);
   --primary-foreground: oklch(0.985 0 0);

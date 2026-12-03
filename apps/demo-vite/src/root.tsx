@@ -107,7 +107,7 @@ const RootLayout = (): ReactNode => {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <div className="bg-surface-subtle text-foreground-primary dark:bg-surface-deep dark:text-foreground-inverse relative flex h-dvh w-full flex-col overflow-hidden">
+    <div className="bg-surface-subtle text-foreground-primary dark:bg-surface-deep dark:text-foreground-inverse safe-area-inset relative flex h-dvh w-full flex-col overflow-hidden">
       <header className="border-border-default dark:border-border-inverse-faint dark:bg-surface-inverse flex shrink-0 items-center gap-3 border-b bg-white px-3 py-1.5 sm:px-4">
         <Link aria-label="Homepage" className="shrink-0 pr-1" to="/">
           <img

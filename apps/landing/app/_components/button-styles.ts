@@ -8,8 +8,9 @@ const ICON_PADDING = {
 } as const;
 
 const VARIANTS = {
-  primary: "bg-primary text-primary-foreground transition-opacity hover:opacity-90",
-  secondary: "border border-border text-foreground hover:bg-muted",
+  primary:
+    "bg-primary text-primary-foreground transition-opacity hover:opacity-90 active:opacity-80",
+  secondary: "border border-border text-foreground hover:bg-muted active:bg-muted",
 } as const;
 
 type ButtonStyleProps = {
