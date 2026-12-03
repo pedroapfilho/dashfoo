@@ -57,6 +57,7 @@
   color: var(--dashfoo-muted-foreground);
   font: inherit;
   font-size: 12.5px;
+  max-width: 16rem;
   transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -389,6 +390,8 @@
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.025em;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 [data-dashfoo="panel-icon"] {
   display: flex;

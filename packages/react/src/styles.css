@@ -86,6 +86,29 @@
     overflow-x: auto;
   }
 
+  [data-dashfoo="tab-item"] {
+    flex-shrink: 0;
+  }
+
+  [data-dashfoo="tab"] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  [data-dashfoo="tab-overflow-menu"] {
+    max-height: min(20rem, 60dvh);
+    max-width: min(20rem, 80vw);
+    overflow-y: auto;
+  }
+
+  [data-dashfoo="tab-overflow-item"] {
+    flex-shrink: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   [data-dashfoo="tabset-toolbar"] {
     align-items: center;
     display: flex;
@@ -242,6 +265,12 @@
     position: absolute;
     top: 0;
     transform: translate(var(--dashfoo-preview-x), var(--dashfoo-preview-y));
+    max-width: min(20rem, 80vw);
     width: max-content;
+  }
+  [data-dashfoo="drag-preview"] > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }

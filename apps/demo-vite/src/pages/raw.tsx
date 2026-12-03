@@ -35,7 +35,7 @@ const TabCountBadge = (): ReactNode => {
 
   return (
     <span className="text-foreground-subtle dark:text-foreground-muted px-1.5 text-xs tabular-nums">
-      {count}&nbsp;tabs
+      {count}&nbsp;{count === 1 ? "tab" : "tabs"}
     </span>
   );
 };

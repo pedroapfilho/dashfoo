@@ -33,7 +33,7 @@ const DemoStage = ({
   description: ReactNode;
   title: string;
 }): ReactNode => (
-  <div className="flex h-full min-h-0 flex-col">
+  <div className="flex h-full min-h-0 flex-col overflow-y-auto">
     <header className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:px-6">
       <div>
         <h1 className="text-foreground-primary dark:text-foreground-inverse text-base font-semibold sm:text-sm">
@@ -43,9 +43,9 @@ const DemoStage = ({
           {description}
         </p>
       </div>
-      <div className="flex shrink-0 items-center gap-2">{actions}</div>
+      <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">{actions}</div>
     </header>
-    <div className="min-h-0 flex-1 px-4 pb-4 sm:px-6 sm:pb-6">{children}</div>
+    <div className="min-h-96 flex-1 px-4 pb-4 sm:px-6 sm:pb-6">{children}</div>
   </div>
 );
 

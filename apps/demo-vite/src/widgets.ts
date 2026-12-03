@@ -26,11 +26,12 @@ const addWidget = (handle: DashfooHandle | null, widget: WidgetDefinition): void
     return;
   }
 
-  const targetId = addTargetId(handle.getModel());
+  const model = handle.getModel();
 
-  if (targetId !== undefined) {
-    handle.addTab(createWidgetTab(widget), { location: "center", targetId });
-  }
+  handle.addTab(createWidgetTab(widget), {
+    location: "center",
+    targetId: addTargetId(model) ?? model.layout.id,
+  });
 };
 
 const closeActiveTab = (handle: DashfooHandle | null): void => {

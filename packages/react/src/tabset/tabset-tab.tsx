@@ -165,6 +165,7 @@ const TabsetTrigger = forwardRef<HTMLButtonElement, TabsetTriggerProps>(
     return (
       <button
         aria-label={renderTabLabel ? tab.name : undefined}
+        title={tab.name}
         {...props}
         aria-controls={panelDomId(documentId, node.id)}
         aria-selected={selected}
