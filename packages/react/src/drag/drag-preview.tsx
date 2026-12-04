@@ -91,7 +91,7 @@ const DragPreviewOverlay = ({ isTearOff, manager }: DragPreviewOverlayProps): Re
             "--dashfoo-preview-y": `${chip.y}px`,
           }}
         >
-          {chip.label}
+          <span>{chip.label}</span>
         </div>
       )}
     </div>

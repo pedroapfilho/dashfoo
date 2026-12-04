@@ -31,7 +31,7 @@ test("the drop-zone map appears mid-drag and clears after the drop", async ({ pa
 });
 
 test("the toggle disables the map", async ({ page }) => {
-  await page.getByRole("button", { name: "Hide drop zones" }).click();
+  await page.getByRole("button", { name: "Drop zones" }).click();
 
   const box = await page.getByRole("tab", { name: "Canvas" }).boundingBox();
 

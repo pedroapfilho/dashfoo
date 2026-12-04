@@ -11,7 +11,7 @@ const TablistSpaceBadge = (): ReactNode => {
 
   return (
     <span
-      className="text-foreground-muted dark:text-foreground-disabled px-1 text-xs whitespace-nowrap tabular-nums"
+      className="text-foreground-muted dark:text-foreground-disabled min-w-20 px-1 text-right text-xs whitespace-nowrap tabular-nums"
       data-testid="tablist-space"
       title="Free space in this tab list"
     >

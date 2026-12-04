@@ -1,5 +1,5 @@
 const BASE =
-  "rounded-dashfoo inline-flex items-center gap-2 py-2.5 font-mono text-base font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-sm";
+  "rounded-dashfoo inline-flex items-center gap-2 py-2.5 font-mono text-base font-medium transition duration-150 ease-out active:scale-97 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-sm";
 
 const ICON_PADDING = {
   leading: "pr-5 pl-2.5",
@@ -8,8 +8,8 @@ const ICON_PADDING = {
 } as const;
 
 const VARIANTS = {
-  primary: "bg-primary text-primary-foreground transition-opacity hover:opacity-90",
-  secondary: "border border-border text-foreground hover:bg-muted",
+  primary: "bg-primary text-primary-foreground hover:opacity-90 active:opacity-80",
+  secondary: "border border-border text-foreground hover:bg-muted active:bg-muted",
 } as const;
 
 type ButtonStyleProps = {
