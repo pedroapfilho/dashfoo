@@ -10,8 +10,8 @@
 
 @media (prefers-reduced-motion: no-preference) {
   @keyframes reading-progress {
-    from {
-      width: 0%;
+    to {
+      scale: 1 1;
     }
   }
 
@@ -25,6 +25,23 @@
 
 html {
   scrollbar-gutter: stable;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+a,
+button,
+select,
+summary {
+  touch-action: manipulation;
+}
+
+button,
+summary {
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 :root {

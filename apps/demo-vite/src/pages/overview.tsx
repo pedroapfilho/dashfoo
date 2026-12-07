@@ -7,13 +7,18 @@ import { useMemo, useRef } from "react";
 
 import { Button, DemoStage } from "../components/demo-stage";
 import { OverviewPanel } from "../components/overview-panel";
+import { ACTIVE_FIXTURE } from "../fixtures";
 import { COMPACT, overviewModel } from "../models";
 
 /** Layouts saved before the notes widget became `detail` still restore. */
 const upgradeTab = (tab: TabNode): TabNode =>
   tab.component === "notes" ? { ...tab, component: "detail" } : tab;
 
-const PERSIST: PersistInput = { key: "dashfoo:demo:overview", mapTab: upgradeTab };
+const PERSIST: PersistInput = {
+  key:
+    ACTIVE_FIXTURE === "demo" ? "dashfoo:demo:overview" : `dashfoo:demo:overview:${ACTIVE_FIXTURE}`,
+  mapTab: upgradeTab,
+};
 
 const OverviewPage = (): ReactNode => {
   const defaultModel = useMemo(() => overviewModel(), []);

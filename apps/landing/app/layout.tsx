@@ -2,7 +2,7 @@ import "@dashfoo/react/styles.css";
 import "@fontsource-variable/geist-mono/index.css";
 import "@/app/global.css";
 
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
 import { Footer } from "./_components/footer";
@@ -60,6 +60,18 @@ export const metadata: Metadata = {
   },
 };
 
+export const viewport: Viewport = {
+  themeColor: [
+    { color: "#ffffff", media: "(prefers-color-scheme: light)" },
+    { color: "#0a0a0a", media: "(prefers-color-scheme: dark)" },
+  ],
+};
+
+const HERO_FONT = new URL(
+  "@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2",
+  import.meta.url,
+).pathname;
+
 const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem("dashfoo:landing:theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches)){document.documentElement.dataset.dashfooTheme="dark";}}catch(e){}})();`;
 
 const RootLayout = ({ children }: { children: ReactNode }) => (
@@ -67,8 +79,9 @@ const RootLayout = ({ children }: { children: ReactNode }) => (
     <head>
       {/* oxlint-disable-next-line react/no-danger -- a static inline script sets the theme before first paint to avoid a flash */}
       <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      <link as="font" crossOrigin="" href={HERO_FONT} rel="preload" type="font/woff2" />
     </head>
-    <body className="bg-background text-foreground isolate flex min-h-dvh flex-col font-sans">
+    <body className="bg-background text-foreground isolate flex min-h-svh flex-col font-sans">
       {/* A sticky header and a 480px interactive demo sit before any prose, so
           keyboard users get a way past both. */}
       <a

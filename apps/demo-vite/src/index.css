@@ -19,6 +19,28 @@ body {
 html {
   color-scheme: light;
   scrollbar-gutter: stable;
+  overscroll-behavior: none;
+}
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+a,
+button,
+select,
+summary {
+  touch-action: manipulation;
+}
+
+button,
+summary {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@utility safe-area-inset {
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 html[data-dashfoo-theme="dark"] {
   color-scheme: dark;

@@ -15,6 +15,8 @@ import {
 import type { ReactNode } from "react";
 import { useSyncExternalStore, useState } from "react";
 
+import { ACTIVE_FIXTURE, FIXTURE_LABELS, FIXTURES } from "./fixtures";
+
 const NAV = [
   { exact: true, icon: LayoutDashboard, label: "Overview", to: "/" },
   { exact: false, icon: Move, label: "Docking & Widgets", to: "/docking" },
@@ -83,11 +85,29 @@ const ThemeToggle = (): ReactNode => {
   );
 };
 
+const FixtureToggle = (): ReactNode => (
+  <nav
+    aria-label="Fixture data"
+    className="bg-surface-hover text-foreground-primary fixed bottom-2 left-1/2 z-50 flex max-w-full -translate-x-1/2 gap-0.5 overflow-x-auto rounded-full p-0.5 font-sans text-xs whitespace-nowrap shadow-md"
+  >
+    {FIXTURES.map((fixture) => (
+      <a
+        aria-current={fixture === ACTIVE_FIXTURE}
+        className="rounded-full px-2.5 py-1 aria-[current=true]:bg-white"
+        href={`?data=${fixture}`}
+        key={fixture}
+      >
+        {FIXTURE_LABELS[fixture]}
+      </a>
+    ))}
+  </nav>
+);
+
 const RootLayout = (): ReactNode => {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <div className="bg-surface-subtle text-foreground-primary dark:bg-surface-deep dark:text-foreground-inverse flex h-dvh w-full flex-col overflow-hidden">
+    <div className="bg-surface-subtle text-foreground-primary dark:bg-surface-deep dark:text-foreground-inverse safe-area-inset relative flex h-dvh w-full flex-col overflow-hidden">
       <header className="border-border-default dark:border-border-inverse-faint dark:bg-surface-inverse flex shrink-0 items-center gap-3 border-b bg-white px-3 py-1.5 sm:px-4">
         <Link aria-label="Homepage" className="shrink-0 pr-1" to="/">
           <img
@@ -107,7 +127,7 @@ const RootLayout = (): ReactNode => {
         </Link>
         <nav
           aria-label="Demos"
-          className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto md:flex"
+          className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto lg:flex"
         >
           {NAV.map((item) => (
             <Link
@@ -132,7 +152,7 @@ const RootLayout = (): ReactNode => {
               target="_blank"
             >
               <item.icon size={15} strokeWidth={1.75} />
-              <span className="hidden sm:inline">{item.label}</span>
+              <span className="hidden 2xl:inline">{item.label}</span>
             </a>
           ))}
         </div>
@@ -141,7 +161,7 @@ const RootLayout = (): ReactNode => {
           aria-controls="demo-mobile-nav"
           aria-expanded={menuOpen}
           aria-label="Demo navigation"
-          className="min-h-11 min-w-11 rounded-md p-2 md:hidden"
+          className="min-h-11 min-w-11 rounded-md p-2 lg:hidden"
           onClick={() => {
             setMenuOpen(!menuOpen);
           }}
@@ -153,7 +173,7 @@ const RootLayout = (): ReactNode => {
       {menuOpen ? (
         <nav
           aria-label="Demo pages"
-          className="border-border-default dark:border-border-inverse-subtle flex shrink-0 flex-wrap gap-2 border-b p-3 md:hidden"
+          className="border-border-default dark:border-border-inverse-subtle bg-surface-subtle dark:bg-surface-deep absolute inset-x-0 top-14 z-20 flex flex-wrap gap-2 border-b p-3 lg:hidden"
           id="demo-mobile-nav"
         >
           {NAV.map((item) => (
@@ -173,6 +193,7 @@ const RootLayout = (): ReactNode => {
       <main className="min-h-0 flex-1 overflow-hidden">
         <Outlet />
       </main>
+      {import.meta.env.DEV ? <FixtureToggle /> : null}
     </div>
   );
 };

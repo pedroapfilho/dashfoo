@@ -1,7 +1,9 @@
 "use client";
 
 import type { Dashfoo, Orientation, RowNode } from "@dashfoo/core";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+import { cssPixels } from "../lib/css-pixels";
 
 import type { LayoutOptions } from "./capabilities";
 
@@ -17,6 +19,12 @@ type ResponsiveLayout = {
 
 const COMPACT_LOCKS = { maximizable: false, restructurable: false } as const;
 
+const contentWidth = (element: HTMLElement): number => {
+  const style = getComputedStyle(element);
+
+  return element.clientWidth - cssPixels(style.paddingLeft) - cssPixels(style.paddingRight);
+};
+
 /**
  * Holds which side of the `maxWidth` it was measured against the container is
  * on, so resizing within a side re-renders nothing and a new breakpoint never
@@ -27,6 +35,20 @@ const useBelowWidth = (
 ): [(element: HTMLElement | null) => void, boolean] => {
   const [reading, setReading] = useState<{ below: boolean; maxWidth: number } | null>(null);
   const [container, setContainer] = useState<HTMLElement | null>(null);
+
+  // An observer reports after the first layout, which would lay the wide
+  // arrangement out and then restack it. An unmeasurable container waits for it.
+  const attach = useCallback(
+    (element: HTMLElement | null): void => {
+      setContainer(element);
+      const width = element && maxWidth !== undefined ? contentWidth(element) : 0;
+
+      if (width > 0 && maxWidth !== undefined) {
+        setReading({ below: width <= maxWidth, maxWidth });
+      }
+    },
+    [maxWidth],
+  );
 
   useEffect(() => {
     if (!container || maxWidth === undefined) {
@@ -56,7 +78,7 @@ const useBelowWidth = (
     };
   }, [container, maxWidth]);
 
-  return [setContainer, reading !== null && reading.maxWidth === maxWidth && reading.below];
+  return [attach, reading !== null && reading.maxWidth === maxWidth && reading.below];
 };
 
 const compactRow = (node: RowNode, orientation: Orientation): RowNode => {

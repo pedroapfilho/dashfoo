@@ -13,7 +13,7 @@ import { renderPanel } from "./panels";
 const noopSubscribe = (): (() => void) => () => {};
 
 const BUTTON =
-  "min-h-11 rounded-md border border-border px-3 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40";
+  "min-h-11 rounded-md border border-border px-3 text-sm hover:bg-muted active:bg-muted focus-visible:outline-2 focus-visible:outline-ring transition-transform duration-150 ease-out active:scale-97 disabled:opacity-40 disabled:active:scale-100";
 
 const ACTION_LABELS: Partial<Record<Action["type"], string>> = {
   adjustSplit: "Resized a split",
