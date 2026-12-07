@@ -1,0 +1,197 @@
+import type { DimensionContext, RowNode, SplitLayout, SplitPane, TabsetNode } from "@dashfoo/core";
+import { toPixels, yieldMinimums } from "@dashfoo/core";
+import { canCollapseTabset } from "@dashfoo/core/internal";
+
+import { layoutScale } from "../float/float-geometry";
+import { cssPixels } from "../lib/css-pixels";
+import { childParts, ownPart, PART, partsIn } from "../lib/parts";
+
+import { descendantMinSize } from "./pane-style";
+
+type LayoutChild = RowNode["children"][number];
+
+const isCollapsibleChild = (node: RowNode, child: LayoutChild): child is TabsetNode =>
+  child.type === "tabset" &&
+  child.collapsible === true &&
+  (child.collapsed === true || canCollapseTabset(node, child));
+
+/**
+ * The strip's thickness plus the tabset's border, which a collapsed pane
+ * still shows. `vertical`: collapsed in a side-by-side split the strip runs
+ * vertically, so its thickness is its width.
+ */
+const measureHeader = (pane: HTMLElement, vertical: boolean): number | undefined => {
+  const tabset = partsIn(pane, PART.tabset).at(0);
+
+  if (!tabset) {
+    return undefined;
+  }
+
+  const strip = ownPart(tabset, PART.tabset, PART.tabstrip);
+
+  if (vertical) {
+    return (strip?.offsetWidth ?? 0) + tabset.offsetWidth - tabset.clientWidth;
+  }
+
+  return (strip?.offsetHeight ?? 0) + tabset.offsetHeight - tabset.clientHeight;
+};
+
+/** What the panes of a split have to share: its own size less its splitters. */
+const spaceForPanes = (group: HTMLElement, orientation: RowNode["orientation"]): number => {
+  const sizeOf = (element: HTMLElement): number =>
+    orientation === "row" ? element.offsetWidth : element.offsetHeight;
+
+  return childParts(group, PART.splitter).reduce(
+    (space, splitter) => space - sizeOf(splitter),
+    sizeOf(group),
+  );
+};
+
+type SplitMeasure = {
+  context: DimensionContext;
+  /** `-1` where a side-by-side split runs right to left, so a pointer moving right shrinks the pane before the boundary. */
+  direction: -1 | 1;
+  elements: Array<HTMLElement>;
+  layout: SplitLayout;
+  panes: Array<SplitPane>;
+  /** Screen pixels per layout pixel along the split, under CSS `zoom` or a scale transform. */
+  scale: number;
+};
+
+type MeasureOptions = {
+  collapsedIds: ReadonlySet<string>;
+  fitIds: ReadonlySet<string>;
+  gutter: number;
+  node: RowNode;
+  tabsetMinSize: number;
+};
+
+const dimensionContext = (group: HTMLElement, size: number): DimensionContext => {
+  const view = group.ownerDocument.defaultView;
+  const root = group.ownerDocument.documentElement;
+
+  return {
+    fontSize: cssPixels(getComputedStyle(group).fontSize),
+    rootFontSize: cssPixels(getComputedStyle(root).fontSize),
+    size,
+    viewportHeight: view?.innerHeight ?? 0,
+    viewportWidth: view?.innerWidth ?? 0,
+  };
+};
+
+/** What a collapsed pane opens to: it has no share of the split to yield from. */
+const minimumOf = (child: LayoutChild, context: DimensionContext, tabsetMinSize: number): number =>
+  child.min ? toPixels(child.min, context) : tabsetMinSize;
+
+/** Every read a resize needs, taken once: a gesture then only does arithmetic and writes. */
+const measureSplit = (
+  group: HTMLElement,
+  { collapsedIds, fitIds, gutter, node, tabsetMinSize }: MeasureOptions,
+): SplitMeasure => {
+  const horizontal = node.orientation === "row";
+  const scales = layoutScale(group);
+  const scale = horizontal ? scales.x : scales.y;
+  const elements = childParts(group, PART.pane);
+
+  const sizes = elements.map((element) => {
+    const rect = element.getBoundingClientRect();
+
+    return (horizontal ? rect.width : rect.height) / scale;
+  });
+
+  const context = dimensionContext(group, horizontal ? group.offsetWidth : group.offsetHeight);
+  const collapsed = node.children.map((child) => collapsedIds.has(child.id));
+
+  const minimums = yieldMinimums(
+    node.children.map((child, index) => {
+      if (collapsed[index] === true) {
+        return 0;
+      }
+
+      return child.min
+        ? toPixels(child.min, context)
+        : (descendantMinSize(child, node.orientation, tabsetMinSize, gutter) ?? 0);
+    }),
+    sizes.reduce((sum, size, index) => sum + (collapsed[index] === true ? 0 : size), 0),
+  );
+
+  const panes = node.children.map((child, index): SplitPane => {
+    const element = elements[index];
+    const isCollapsed = collapsed[index] === true;
+    const min = minimums[index] ?? 0;
+
+    // A pane collapsed to fit stays that way until its split has room: a drag cannot open it.
+    const collapsible = isCollapsibleChild(node, child) && !fitIds.has(child.id);
+
+    const declared =
+      child.type === "tabset" && child.collapsedSize
+        ? toPixels(child.collapsedSize, context)
+        : undefined;
+
+    const header = isCollapsed
+      ? (sizes[index] ?? 0)
+      : (declared ?? (element && measureHeader(element, false)) ?? 0);
+
+    return {
+      collapsed: isCollapsed,
+      collapsedSize: header,
+      collapseThreshold:
+        child.type === "tabset" && child.collapseThreshold
+          ? toPixels(child.collapseThreshold, context)
+          : Math.max(0, (isCollapsed ? minimumOf(child, context, tabsetMinSize) : min) - header) /
+            2,
+      collapsible,
+      locked: child.enableResize === false,
+      max: child.max ? toPixels(child.max, context) : Number.POSITIVE_INFINITY,
+      min: isCollapsed ? minimumOf(child, context, tabsetMinSize) : min,
+    };
+  });
+
+  return {
+    context,
+    direction: horizontal && getComputedStyle(group).direction === "rtl" ? -1 : 1,
+    elements,
+    layout: { collapsed, sizes },
+    panes,
+    scale,
+  };
+};
+
+const LIVE_GROW = "--dashfoo-pane-live-grow";
+const LIVE_BASIS = "--dashfoo-pane-live-basis";
+
+/**
+ * Sizes go on their own custom properties, over the ones React renders from
+ * the model: React never sees them, so a drag commits nothing, and removing
+ * them hands the split straight back to the model.
+ */
+const writeLayout = (measure: SplitMeasure, node: RowNode, layout: SplitLayout): void => {
+  for (const [index, element] of measure.elements.entries()) {
+    const size = layout.sizes[index] ?? 0;
+    const collapsed = layout.collapsed[index] === true;
+
+    // Collapsed before the gesture and again now: the model already sizes it.
+    if (collapsed && measure.layout.collapsed[index] === true) {
+      element.style.removeProperty(LIVE_GROW);
+      element.style.removeProperty(LIVE_BASIS);
+
+      continue;
+    }
+
+    const fixed = collapsed || node.children[index]?.size !== undefined;
+
+    element.style.setProperty(LIVE_GROW, fixed ? "0" : String(size));
+    element.style.setProperty(LIVE_BASIS, fixed ? `${size}px` : "0px");
+  }
+};
+
+const clearLayout = (measure: SplitMeasure): void => {
+  for (const element of measure.elements) {
+    element.style.removeProperty(LIVE_GROW);
+    element.style.removeProperty(LIVE_BASIS);
+  }
+};
+
+export { clearLayout, isCollapsibleChild, measureHeader, measureSplit, spaceForPanes, writeLayout };
+
+export type { MeasureOptions, SplitMeasure };

@@ -1,0 +1,310 @@
+import type { Action, Dashfoo } from "@dashfoo/core";
+import { model, row, tab, tabset } from "@dashfoo/core";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
+import { afterEach, assert, beforeEach, describe, expect, test, vi } from "vitest";
+
+import type { DashfooLayoutCommonProps } from "./dashfoo-layout";
+import { DashfooLayout } from "./dashfoo-layout";
+import type { SplitResizeEvent } from "./split-session";
+
+const SPLITTER = 8;
+
+/** jsdom lays nothing out, so each pane reports the width its node id is given here. */
+const widths = new Map<string, number>();
+
+const widthOf = (element: Element): number => {
+  if (!(element instanceof HTMLElement)) {
+    return 0;
+  }
+
+  if (element.dataset.dashfoo === "pane") {
+    return widths.get(element.dataset.nodeId ?? "") ?? 0;
+  }
+
+  if (element.dataset.dashfoo === "splitter") {
+    return SPLITTER;
+  }
+
+  return [...element.children].reduce((sum, child) => sum + widthOf(child), 0);
+};
+
+beforeEach(() => {
+  widths.clear();
+
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function offsetWidth(
+    this: HTMLElement,
+  ) {
+    return widthOf(this);
+  });
+
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+    function getBoundingClientRect(this: HTMLElement) {
+      return new DOMRect(0, 0, widthOf(this), 100);
+    },
+  );
+
+  Object.assign(HTMLElement.prototype, {
+    hasPointerCapture: (): boolean => false,
+    releasePointerCapture: (): void => {},
+    setPointerCapture: (): void => {},
+  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+const leaf = (id: string, options: Parameters<typeof tabset>[1] = {}) =>
+  tabset([tab(id, id.toUpperCase())], { id, ...options });
+
+const twoPanes = (
+  a: Parameters<typeof tabset>[1] = {},
+  b: Parameters<typeof tabset>[1] = {},
+): Dashfoo => model(row([leaf("a", a), leaf("b", b)], { id: "root" }));
+
+const components = { a: () => <div>A</div>, b: () => <div>B</div>, c: () => <div>C</div> };
+
+const renderLayout = (defaultModel: Dashfoo, props: Partial<DashfooLayoutCommonProps> = {}) => {
+  const actions: Array<Action> = [];
+
+  const view = render(
+    <DashfooLayout
+      components={components}
+      defaultModel={defaultModel}
+      onModelChange={(_next, action) => {
+        if (action) {
+          actions.push(action);
+        }
+      }}
+      {...props}
+    />,
+  );
+
+  return { actions, ...view };
+};
+
+const splitter = (): HTMLElement => screen.getByRole("separator");
+
+const pane = (id: string): HTMLElement => {
+  const element = document.querySelector<HTMLElement>(
+    `[data-dashfoo="pane"][data-node-id="${id}"]`,
+  );
+
+  assert(element, `pane ${id} is not rendered`);
+
+  return element;
+};
+
+const nextFrame = (): Promise<number> =>
+  new Promise((resolve) => {
+    requestAnimationFrame(resolve);
+  });
+
+const drag = (from: number, to: number, release = true): void => {
+  fireEvent.pointerDown(splitter(), { button: 0, clientX: from, pointerId: 1 });
+  fireEvent.pointerMove(splitter(), { clientX: to, pointerId: 1 });
+
+  if (release) {
+    fireEvent.pointerUp(splitter(), { clientX: to, pointerId: 1 });
+  }
+};
+
+describe("sizes render from the model", () => {
+  test("the server markup already carries every pane's size", () => {
+    const html = renderToString(
+      <DashfooLayout
+        components={components}
+        defaultModel={twoPanes({ size: "18rem" }, { weight: 3 })}
+      />,
+    );
+
+    expect(html).toContain("--dashfoo-pane-basis:18rem");
+    expect(html).toContain("--dashfoo-pane-grow:3");
+    expect(html).toContain('data-orientation="row"');
+  });
+});
+
+describe("the splitter is a window splitter", () => {
+  test("reports the pane before it", () => {
+    renderLayout(twoPanes({ weight: 3 }, { weight: 2 }));
+
+    expect(splitter()).toHaveAttribute("aria-orientation", "vertical");
+    expect(splitter()).toHaveAttribute("aria-valuenow", "60");
+    expect(splitter()).toHaveAttribute("aria-valuemin", "0");
+    expect(splitter()).toHaveAttribute("aria-valuemax", "100");
+    expect(splitter()).toHaveAttribute("aria-controls", pane("a").id);
+    expect(splitter()).toHaveAttribute("tabindex", "0");
+  });
+
+  test("a splitter beside a pane that cannot resize is disabled and out of the tab order", () => {
+    renderLayout(twoPanes({ enableResize: false }));
+
+    expect(splitter()).toHaveAttribute("aria-disabled", "true");
+    expect(splitter()).toHaveAttribute("data-disabled");
+    expect(splitter()).not.toHaveAttribute("tabindex");
+  });
+});
+
+describe("keyboard resizing", () => {
+  beforeEach(() => {
+    widths.set("a", 400).set("b", 600);
+  });
+
+  test("an arrow moves the boundary a step and commits once", () => {
+    const { actions } = renderLayout(twoPanes());
+
+    fireEvent.keyDown(splitter(), { key: "ArrowRight" });
+
+    expect(actions).toEqual([{ rowId: "root", type: "adjustSplit", weights: [0.9008, 1.0992] }]);
+  });
+
+  test("an arrow of the other axis does nothing", () => {
+    const { actions } = renderLayout(twoPanes());
+
+    fireEvent.keyDown(splitter(), { key: "ArrowDown" });
+
+    expect(actions).toEqual([]);
+  });
+
+  test("Home and End take the boundary to the minimums", () => {
+    const { actions } = renderLayout(twoPanes({ min: 100 }, { min: 200 }));
+
+    fireEvent.keyDown(splitter(), { key: "Home" });
+    fireEvent.keyDown(splitter(), { key: "End" });
+
+    expect(actions.map((action) => "weights" in action && action.weights)).toEqual([
+      [0.2, 1.8],
+      [1.6, 0.4],
+    ]);
+  });
+
+  test("Enter collapses and expands the collapsible pane beside it", () => {
+    const { actions } = renderLayout(twoPanes({}, { collapsible: true }));
+
+    fireEvent.keyDown(splitter(), { key: "Enter" });
+    fireEvent.keyDown(splitter(), { key: "Enter" });
+
+    expect(actions).toEqual([
+      { collapsed: true, tabsetId: "b", type: "setTabsetCollapsed" },
+      { collapsed: false, tabsetId: "b", type: "setTabsetCollapsed" },
+    ]);
+  });
+
+  test("a locked layout ignores the keys", () => {
+    const { actions } = renderLayout(twoPanes(), { resizableSplits: false });
+
+    fireEvent.keyDown(splitter(), { key: "ArrowRight" });
+
+    expect(actions).toEqual([]);
+  });
+});
+
+describe("pointer resizing", () => {
+  beforeEach(() => {
+    widths.set("a", 400).set("b", 600);
+  });
+
+  test("a drag writes sizes to the panes and changes the model only on release", () => {
+    const { actions } = renderLayout(twoPanes());
+
+    drag(400, 500, false);
+    fireEvent.pointerMove(splitter(), { clientX: 520, pointerId: 1 });
+    fireEvent.pointerUp(splitter(), { clientX: 550, pointerId: 1 });
+
+    expect(actions).toEqual([{ rowId: "root", type: "adjustSplit", weights: [1.1, 0.9] }]);
+    expect(pane("a").style.getPropertyValue("--dashfoo-pane-live-grow")).toBe("");
+    expect(pane("a").style.getPropertyValue("--dashfoo-pane-grow")).toBe("1.1");
+  });
+
+  test("the live sizes sit on their own properties while the drag lasts", async () => {
+    const resizes: Array<SplitResizeEvent> = [];
+
+    const { actions } = renderLayout(twoPanes(), {
+      onResize: (event) => {
+        resizes.push(event);
+      },
+    });
+
+    drag(400, 450, false);
+    await nextFrame();
+
+    expect(pane("a").style.getPropertyValue("--dashfoo-pane-live-grow")).toBe("450");
+    expect(pane("b").style.getPropertyValue("--dashfoo-pane-live-grow")).toBe("550");
+    expect(actions).toEqual([]);
+
+    fireEvent.pointerUp(splitter(), { clientX: 450, pointerId: 1 });
+
+    expect(resizes.at(-1)).toEqual({
+      boundary: 0,
+      collapsed: [false, false],
+      rowId: "root",
+      sizes: [450, 550],
+    });
+    expect(actions).toHaveLength(1);
+  });
+
+  test("a cancelled drag puts the split back and commits nothing", () => {
+    const { actions } = renderLayout(twoPanes());
+
+    drag(400, 500, false);
+    fireEvent.pointerCancel(splitter(), { pointerId: 1 });
+
+    expect(actions).toEqual([]);
+    expect(pane("a").style.getPropertyValue("--dashfoo-pane-live-grow")).toBe("");
+  });
+
+  test("a press without a move commits nothing", () => {
+    const { actions } = renderLayout(twoPanes());
+
+    drag(400, 400);
+
+    expect(actions).toEqual([]);
+  });
+
+  test("a sized pane is committed in its own unit and the weights stay", () => {
+    const { actions } = renderLayout(twoPanes({ size: 400 }));
+
+    drag(400, 460);
+
+    expect(actions).toEqual([
+      {
+        rowId: "root",
+        sizes: [{ unit: "px", value: 460 }, null],
+        type: "adjustSplit",
+        weights: [1, 1],
+      },
+    ]);
+  });
+
+  test("dragging a collapsible pane past its minimum collapses it", () => {
+    const { actions } = renderLayout(twoPanes({}, { collapsible: true, min: 200 }));
+
+    drag(400, 950);
+
+    expect(actions).toEqual([{ collapsed: true, tabsetId: "b", type: "setTabsetCollapsed" }]);
+  });
+
+  test("the splitter preview moves only the splitter until release", async () => {
+    const { actions } = renderLayout(twoPanes(), { resizePreview: "splitter" });
+
+    drag(400, 480, false);
+    await nextFrame();
+
+    expect(splitter().style.getPropertyValue("--dashfoo-splitter-offset")).toBe("80px");
+    expect(pane("a").style.getPropertyValue("--dashfoo-pane-live-grow")).toBe("");
+
+    fireEvent.pointerUp(splitter(), { clientX: 480, pointerId: 1 });
+
+    expect(splitter().style.getPropertyValue("--dashfoo-splitter-offset")).toBe("");
+    expect(actions).toEqual([{ rowId: "root", type: "adjustSplit", weights: [0.96, 1.04] }]);
+  });
+
+  test("a double click shares the space of the two panes evenly", () => {
+    const { actions } = renderLayout(twoPanes({ weight: 2 }, { weight: 3 }));
+
+    fireEvent.doubleClick(splitter());
+
+    expect(actions).toEqual([{ rowId: "root", type: "adjustSplit", weights: [2.5, 2.5] }]);
+  });
+});

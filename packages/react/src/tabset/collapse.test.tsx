@@ -4,7 +4,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, test } from "vitest";
 
-import { keepCollapsedWeights } from "../layout/collapse-geometry";
 import { DashfooLayout } from "../layout/dashfoo-layout";
 import { Layout } from "../layout/layout";
 import { useDashfooStore } from "../store/store";
@@ -211,26 +210,5 @@ describe("Tabset.CloseButton", () => {
 
     expect(screen.getByRole("button", { name: "Close Terminal" })).toHaveClass("term-selected");
     expect(screen.getByRole("button", { name: "Close Logs" })).toHaveClass("logs-idle");
-  });
-});
-
-describe("keepCollapsedWeights", () => {
-  test("keeps a collapsed child's weight and rescales the rest into their old units", () => {
-    const node = row(
-      [
-        tabset([tab("a", "A")], { id: "a", weight: 2 }),
-        tabset([tab("b", "B")], { id: "b", weight: 1 }),
-        tabset([tab("c", "C")], { collapsed: true, collapsible: true, id: "c", weight: 1 }),
-      ],
-      { id: "r" },
-    );
-
-    expect(keepCollapsedWeights(node, [45, 45, 10], new Set(["c"]))).toEqual([1.5, 1.5, 1]);
-  });
-
-  test("passes sizes through when nothing is collapsed", () => {
-    const node = row([tabset([tab("a", "A")], { id: "a" }), tabset([tab("b", "B")], { id: "b" })]);
-
-    expect(keepCollapsedWeights(node, [30, 70], new Set())).toEqual([30, 70]);
   });
 });

@@ -45,6 +45,67 @@ const components = {
 };
 
 describe("imperative handle", () => {
+  test("moves and closes tabs and tabsets without spelling out actions", () => {
+    const ref = createRef<DashfooHandle>();
+    render(<DashfooLayout components={components} defaultModel={model()} ref={ref} />);
+
+    act(() => ref.current?.moveTab("t2", { targetId: "ts2" }));
+
+    expect(ref.current?.getModel().layout.children.map((child) => child.children.length)).toEqual([
+      1, 2,
+    ]);
+
+    act(() => ref.current?.moveTabset("ts2", { location: "split-left", targetId: "ts1" }));
+
+    expect(ref.current?.getModel().layout.children.map((child) => child.id)).toEqual([
+      "ts2",
+      "ts1",
+    ]);
+
+    act(() => ref.current?.closeTabset("ts2"));
+
+    expect(ref.current?.getModel().layout.children.map((child) => child.id)).toEqual(["ts1"]);
+  });
+
+  test("resize gives a node a definite size from a number or a CSS length", () => {
+    const ref = createRef<DashfooHandle>();
+    render(<DashfooLayout components={components} defaultModel={model()} ref={ref} />);
+
+    act(() => ref.current?.resize("ts1", "30%"));
+
+    expect(ref.current?.getModel().layout.children.at(0)?.size).toEqual({ unit: "%", value: 30 });
+
+    act(() => ref.current?.resize("ts1", 280));
+
+    expect(ref.current?.getModel().layout.children.at(0)?.size).toEqual({ unit: "px", value: 280 });
+  });
+
+  test("Delete closes the focused tab, and leaves one that cannot close", () => {
+    const fixed = model();
+    const first = fixed.layout.children.at(0);
+
+    if (first?.type === "tabset") {
+      first.children[0] = {
+        component: "chart",
+        enableClose: false,
+        id: "t1",
+        name: "Chart",
+        type: "tab",
+      };
+    }
+
+    render(
+      <DashfooLayout className="flex" components={components} defaultModel={fixed} id="main" />,
+    );
+
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Chart" }), { key: "Delete" });
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Trades" }), { key: "Delete" });
+
+    expect(screen.getByRole("tab", { name: "Chart" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Trades" })).not.toBeInTheDocument();
+    expect(document.querySelector("#main")).toHaveClass("flex");
+  });
+
   test("exposes getModel + selectTab + undo/redo", () => {
     const ref = createRef<DashfooHandle>();
     render(<DashfooLayout components={components} defaultModel={model()} ref={ref} />);

@@ -99,8 +99,9 @@ const TabsetTrigger = forwardRef<HTMLButtonElement, TabsetTriggerProps>(
     },
     userRef,
   ): ReactNode => {
-    const { draggable, index, renamable, tab } = useTab();
+    const { closable, draggable, index, renamable, tab } = useTab();
     const node = useTabset((state) => state.node);
+    const closeTab = useTabset((state) => state.closeTab);
     const documentId = useTabset((state) => state.documentId);
     const editing = useTabset((state) => state.editingTabId === tab.id);
     const selectTab = useTabset((state) => state.selectTab);
@@ -136,6 +137,13 @@ const TabsetTrigger = forwardRef<HTMLButtonElement, TabsetTriggerProps>(
       const count = node.children.length;
 
       if (event.defaultPrevented || count === 0) {
+        return;
+      }
+
+      if (event.key === "Delete" && closable) {
+        event.preventDefault();
+        closeTab(tab.id);
+
         return;
       }
 

@@ -84,9 +84,7 @@ try {
       "Preserved local state",
     );
     await page.setViewportSize({ height: 844, width: 390 });
-    await expect(
-      page.locator('[data-dashfoo="splitter"]:not([data-separator="disabled"])'),
-    ).toHaveCount(0);
+    await expect(page.locator('[data-dashfoo="splitter"]:not([data-disabled])')).toHaveCount(0);
     await expect(page.getByRole("textbox", { exact: true, name: "Notes" })).toHaveValue(
       "Preserved local state",
     );

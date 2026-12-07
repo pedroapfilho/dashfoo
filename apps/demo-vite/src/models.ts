@@ -104,6 +104,50 @@ const windowsModels = () => ({
   ),
 });
 
+/** A sidebar in pixels, a bottom panel in percent and a locked inspector in rem, all declared on the nodes. */
+const sizingModel = (): Dashfoo =>
+  model(
+    row(
+      [
+        tabset([tab("activity", "Explorer")], {
+          collapsible: true,
+          id: "sidebar",
+          max: 420,
+          min: 160,
+          size: 240,
+        }),
+        row(
+          [
+            tabset([tab("canvas", "Canvas"), tab("detail", "Detail")], { id: "main", min: 160 }),
+            tabset([tab("tasks", "Terminal"), tab("history", "Output")], {
+              collapsible: true,
+              id: "panel",
+              min: 120,
+              size: "30%",
+            }),
+          ],
+          { id: "center", min: 240, orientation: "column" },
+        ),
+        tabset([tab("metrics", "Inspector")], {
+          enableResize: false,
+          id: "inspector",
+          min: 160,
+          size: "18rem",
+        }),
+      ],
+      { id: "root" },
+    ),
+    { activeTabsetId: "main" },
+  );
+
 const COMPACT: ResponsiveOptions = { maxWidth: 720 };
 
-export { COMPACT, dockingModel, overviewModel, playgroundModel, rawModel, windowsModels };
+export {
+  COMPACT,
+  dockingModel,
+  overviewModel,
+  playgroundModel,
+  rawModel,
+  sizingModel,
+  windowsModels,
+};

@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "bench:resize": "playwright test --config playwright.bench.config.ts",
     "build": "tsc -b && vite build",
     "clean": "rm -rf dist node_modules",
     "dev": "portless run --name dashfoo.demo vite",

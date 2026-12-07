@@ -60,7 +60,7 @@ test("clicking a tab of a collapsed tabset expands it", async ({ page }) => {
 
 test("dragging the splitter past the minimum collapses the tabset", async ({ page }) => {
   const splitter = bottom(page).locator(
-    "xpath=ancestor::*[@data-panel][1]/preceding-sibling::*[@data-dashfoo='splitter'][1]",
+    "xpath=ancestor::*[@data-dashfoo='pane'][1]/preceding-sibling::*[@data-dashfoo='splitter'][1]",
   );
 
   const box = await splitter.boundingBox();

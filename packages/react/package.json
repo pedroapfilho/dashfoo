@@ -1,7 +1,7 @@
 {
   "name": "@dashfoo/react",
   "version": "0.12.1",
-  "description": "Headless React layer for dashfoo: DashfooLayout, hooks, slots, and the react-resizable-panels + dnd-kit adapters.",
+  "description": "Headless React layer for dashfoo: DashfooLayout, hooks, slots, the resize engine and the dnd-kit adapter.",
   "license": "MIT",
   "author": "Pedro Filho <pedro@filho.me>",
   "repository": {
@@ -45,7 +45,6 @@
     "@dnd-kit/abstract": "^0.5.3",
     "@dnd-kit/dom": "^0.5.3",
     "@xstate/react": "^6.1.0",
-    "react-resizable-panels": "^4.24.1",
     "xstate": "^5.33.4",
     "zod": "^4.6.7",
     "zustand": "^5.1.0"

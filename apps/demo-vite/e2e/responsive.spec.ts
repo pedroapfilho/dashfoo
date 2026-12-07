@@ -26,17 +26,14 @@ test("stacks into one column and locks drag + resize below the breakpoint", asyn
   expect(await columns(page)).toBeGreaterThan(1);
   await expect(page.getByRole("button", { name: "Move tabset" }).first()).toBeVisible();
   await expect(page.locator('[data-dashfoo="splitter"]').first()).not.toHaveAttribute(
-    "data-separator",
-    "disabled",
+    "data-disabled",
   );
 
   await page.setViewportSize({ height: 900, width: 600 });
   await expect.poll(() => columns(page)).toBe(1);
 
   await expect(page.getByRole("button", { name: "Move tabset" })).toHaveCount(0);
-  await expect(
-    page.locator('[data-dashfoo="splitter"]:not([data-separator="disabled"])'),
-  ).toHaveCount(0);
+  await expect(page.locator('[data-dashfoo="splitter"]:not([data-disabled])')).toHaveCount(0);
 });
 
 test("restores the exact desktop arrangement after narrow then widen (no remount)", async ({

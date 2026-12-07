@@ -1,8 +1,16 @@
 "use client";
 
-import type { Action, Dashfoo, DockLocation, TabNode, TabsetNode } from "@dashfoo/core";
+import type {
+  Action,
+  Dashfoo,
+  DimensionInput,
+  DockLocation,
+  TabNode,
+  TabsetNode,
+} from "@dashfoo/core";
+import { toDimension } from "@dashfoo/core";
 import { warnOnce } from "@dashfoo/core/internal";
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentProps, ComponentType, ReactNode } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useMemo, useState } from "react";
 
 import type { PersistInput } from "../store/persistence";
@@ -24,6 +32,7 @@ type DashfooHandle = {
   canRedo: () => boolean;
   canUndo: () => boolean;
   closeTab: (tabId: string) => void;
+  closeTabset: (tabsetId: string) => void;
   collapseTabset: (tabsetId: string) => void;
   dispatch: (action: Action) => void;
 
@@ -36,28 +45,37 @@ type DashfooHandle = {
   /** The free space in a tabset's tablist, in layout pixels; negative once its tabs overflow. */
   getTablistSpace: (tabsetId: string) => number | undefined;
   maximizeTabset: (tabsetId: string | null) => void;
+  moveTab: (
+    tabId: string,
+    target: { index?: number; location?: DockLocation; targetId: string },
+  ) => void;
+  /** Docks a whole tabset beside another, or merges it in with `location: "center"`. */
+  moveTabset: (tabsetId: string, target: { location?: DockLocation; targetId: string }) => void;
   /** Calls `listener` before paint whenever a tabset's tablist space changes; returns the unsubscribe. */
   onTablistSpaceChange: (tabsetId: string, listener: (space: number) => void) => () => void;
   redo: () => void;
   renameTab: (tabId: string, name: string) => void;
 
   resetLayout: () => void;
+  /** Gives a tabset or row a definite size along its split: a number of pixels, or a CSS length such as `"30%"`. */
+  resize: (nodeId: string, size: DimensionInput) => void;
   selectTab: (tabsetId: string, index: number) => void;
   setFloatMinimized: (floatId: string, minimized: boolean) => void;
   undo: () => void;
 };
 
-type DashfooLayoutCommonProps = LayoutOptions & {
-  components?: Record<string, TabComponent>;
-  factory?: (tab: TabNode) => ReactNode;
-  onAction?: (action: Action) => Action | null;
-  onActiveTabsetChange?: (tabsetId: string | undefined) => void;
-  onMaximizedTabsetChange?: (tabsetId: string | undefined) => void;
-  onModelChange?: (model: Dashfoo, action?: Action) => void;
-  renderTabLabel?: (tab: TabNode) => ReactNode;
-  renderTabsetToolbar?: (tabset: TabsetNode) => ReactNode;
-  responsive?: ResponsiveOptions;
-};
+type DashfooLayoutCommonProps = LayoutOptions &
+  Pick<ComponentProps<"div">, "className" | "id"> & {
+    components?: Record<string, TabComponent>;
+    factory?: (tab: TabNode) => ReactNode;
+    onAction?: (action: Action) => Action | null;
+    onActiveTabsetChange?: (tabsetId: string | undefined) => void;
+    onMaximizedTabsetChange?: (tabsetId: string | undefined) => void;
+    onModelChange?: (model: Dashfoo, action?: Action) => void;
+    renderTabLabel?: (tab: TabNode) => ReactNode;
+    renderTabsetToolbar?: (tabset: TabsetNode) => ReactNode;
+    responsive?: ResponsiveOptions;
+  };
 
 type DashfooLayoutProps = DashfooLayoutCommonProps &
   (
@@ -111,6 +129,9 @@ const DashfooLayout = forwardRef<DashfooHandle, DashfooLayoutProps>((props, ref)
       closeTab: (tabId) => {
         store.dispatch({ tabId, type: "deleteTab" });
       },
+      closeTabset: (tabsetId) => {
+        store.dispatch({ tabsetId, type: "deleteTabset" });
+      },
       collapseTabset: (tabsetId) => {
         store.dispatch({ collapsed: true, tabsetId, type: "setTabsetCollapsed" });
       },
@@ -132,12 +153,36 @@ const DashfooLayout = forwardRef<DashfooHandle, DashfooLayoutProps>((props, ref)
       maximizeTabset: (tabsetId) => {
         store.dispatch({ tabsetId, type: "setMaximizedTabset" });
       },
+      moveTab: (tabId, target) => {
+        store.dispatch({
+          index: target.index,
+          location: target.location ?? "center",
+          sourceId: tabId,
+          targetId: target.targetId,
+          type: "moveNode",
+        });
+      },
+      moveTabset: (tabsetId, target) => {
+        store.dispatch({
+          location: target.location ?? "center",
+          sourceId: tabsetId,
+          targetId: target.targetId,
+          type: "moveTabset",
+        });
+      },
       onTablistSpaceChange: tablistSpace.subscribe,
       redo: store.redo,
       renameTab: (tabId, name) => {
         store.dispatch({ name, tabId, type: "renameTab" });
       },
       resetLayout: store.reset,
+      resize: (nodeId, size) => {
+        store.dispatch({
+          attrs: { size: toDimension(size) },
+          nodeId,
+          type: "updateNodeAttributes",
+        });
+      },
       selectTab: (tabsetId, index) => {
         store.dispatch({ index, tabsetId, type: "selectTab" });
       },

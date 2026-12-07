@@ -78,7 +78,7 @@ test("undo and redo restore resized panel dimensions", async ({ page }) => {
   const redo = page.getByRole("button", { name: "Redo" });
 
   const left = page
-    .locator("[data-panel]")
+    .locator('[data-dashfoo="pane"]')
     .filter({ has: page.getByRole("tab", { name: "Canvas" }) });
 
   const initialWidth = await panelWidth(left);

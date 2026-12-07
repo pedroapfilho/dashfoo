@@ -136,7 +136,7 @@ describe("editable={false} renders a static layout", () => {
 
     const splitter = splitterOf(container);
     expect(splitter).toBeInTheDocument();
-    expect(splitter).toHaveAttribute("data-separator", "disabled");
+    expect(splitter).toHaveAttribute("data-disabled");
   });
 
   test("registers no draggables at all", async () => {
@@ -162,7 +162,7 @@ describe("resizableSplits", () => {
   test("prop false disables the splitter while the rest of the chrome stays", () => {
     const { container } = renderLayout({ resizableSplits: false });
 
-    expect(splitterOf(container)).toHaveAttribute("data-separator", "disabled");
+    expect(splitterOf(container)).toHaveAttribute("data-disabled");
     expect(screen.getByRole("button", { name: "Close Chart" })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Move tabset" })).not.toHaveLength(0);
   });
@@ -172,13 +172,13 @@ describe("resizableSplits", () => {
       defaultModel: { ...model(), global: { enableSplitResize: false } },
     });
 
-    expect(splitterOf(container)).toHaveAttribute("data-separator", "disabled");
+    expect(splitterOf(container)).toHaveAttribute("data-disabled");
   });
 
   test("splitters are enabled by default", () => {
     const { container } = renderLayout();
 
-    expect(splitterOf(container)).not.toHaveAttribute("data-separator", "disabled");
+    expect(splitterOf(container)).not.toHaveAttribute("data-disabled");
   });
 });
 
@@ -235,7 +235,7 @@ describe("runtime toggling", () => {
 
     expect(screen.getByRole("button", { name: "Close Chart" })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Move tabset" })).not.toHaveLength(0);
-    expect(splitterOf(view.container)).not.toHaveAttribute("data-separator", "disabled");
+    expect(splitterOf(view.container)).not.toHaveAttribute("data-disabled");
     expect(
       [...manager().registry.draggables].some(
         (source) => source.data.type === "tab" && source.data.id === "t1",

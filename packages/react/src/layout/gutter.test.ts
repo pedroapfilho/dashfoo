@@ -1,7 +1,7 @@
 import type { RowNode, TabsetNode } from "@dashfoo/core";
 import { describe, expect, test } from "vitest";
 
-import { descendantMinSize } from "./row-view";
+import { descendantMinSize } from "./pane-style";
 import { measureGutter } from "./use-gutter";
 
 const tabset = (id: string): TabsetNode => ({

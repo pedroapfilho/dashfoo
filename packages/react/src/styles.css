@@ -55,6 +55,101 @@
     min-width: 0;
   }
 
+  [data-dashfoo="row"] {
+    overflow: hidden;
+  }
+
+  [data-dashfoo="row"][data-orientation="column"] {
+    flex-direction: column;
+  }
+
+  /* The model sizes a pane through the first pair of properties; a resize in
+     progress overrides them through the live pair, and removing those hands
+     the pane back to the model. */
+  [data-dashfoo="pane"] {
+    /* Custom properties inherit, and a pane can sit inside another pane: each
+       starts from nothing, so only its own inline values count. */
+    --dashfoo-pane-live-basis: initial;
+    --dashfoo-pane-live-grow: initial;
+    --dashfoo-pane-max: initial;
+    --dashfoo-pane-min: initial;
+
+    display: flex;
+    flex: var(--dashfoo-pane-live-grow, var(--dashfoo-pane-grow, 1)) 1
+      var(--dashfoo-pane-live-basis, var(--dashfoo-pane-basis, 0px));
+    min-height: 0;
+    min-width: 0;
+  }
+
+  [data-dashfoo="pane"][data-collapsed] {
+    flex-shrink: 0;
+  }
+
+  [data-dashfoo="row"][data-orientation="row"] > [data-dashfoo="pane"] {
+    max-width: var(--dashfoo-pane-max, none);
+    min-width: var(--dashfoo-pane-min, 0px);
+  }
+
+  [data-dashfoo="row"][data-orientation="column"] > [data-dashfoo="pane"] {
+    max-height: var(--dashfoo-pane-max, none);
+    min-height: var(--dashfoo-pane-min, 0px);
+  }
+
+  [data-dashfoo="splitter"] {
+    --dashfoo-splitter-hit: 10px;
+
+    flex: none;
+    position: relative;
+    touch-action: none;
+    transform: translate(var(--dashfoo-splitter-x, 0px), var(--dashfoo-splitter-y, 0px));
+    user-select: none;
+    z-index: 1;
+  }
+
+  /* A finger needs a bigger target than a mouse. The hit area is centred on
+     the splitter and reaches over the panes beside it, so a thin or even
+     zero-width splitter is still easy to grab. */
+  @media (pointer: coarse) {
+    [data-dashfoo="splitter"] {
+      --dashfoo-splitter-hit: 20px;
+    }
+  }
+
+  [data-dashfoo="splitter"]:not([data-disabled])::after {
+    content: "";
+    position: absolute;
+  }
+
+  [data-dashfoo="splitter"][aria-orientation="vertical"] {
+    --dashfoo-splitter-x: var(--dashfoo-splitter-offset, 0px);
+
+    cursor: col-resize;
+  }
+
+  [data-dashfoo="splitter"][aria-orientation="vertical"]::after {
+    inset-block: 0;
+    inset-inline: min(0px, calc(50% - var(--dashfoo-splitter-hit) / 2));
+  }
+
+  [data-dashfoo="splitter"][aria-orientation="horizontal"] {
+    --dashfoo-splitter-y: var(--dashfoo-splitter-offset, 0px);
+
+    cursor: row-resize;
+  }
+
+  [data-dashfoo="splitter"][aria-orientation="horizontal"]::after {
+    inset-block: min(0px, calc(50% - var(--dashfoo-splitter-hit) / 2));
+    inset-inline: 0;
+  }
+
+  [data-dashfoo="splitter"][data-dashfoo-crossing] {
+    cursor: move;
+  }
+
+  [data-dashfoo="splitter"][data-disabled] {
+    cursor: default;
+  }
+
   [data-dashfoo="icon"] {
     pointer-events: none;
   }
