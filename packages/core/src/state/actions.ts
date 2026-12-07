@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { dockLocationSchema } from "../model/dock-location";
 import {
+  dimensionSchema,
   geometrySchema,
   globalAttributesSchema,
   tabNodeSchema,
@@ -11,6 +12,7 @@ import {
 import { mutableNodeAttrsSchema } from "./node-attrs";
 
 const splitWeightsSchema = z.array(z.number());
+const splitSizesSchema = z.array(dimensionSchema.nullable());
 
 const actionSchema = z.discriminatedUnion("type", [
   z.object({
@@ -42,8 +44,11 @@ const actionSchema = z.discriminatedUnion("type", [
   z.object({ name: z.string(), tabId: z.string(), type: z.literal("renameTab") }),
   z.object({ tabId: z.string(), type: z.literal("deleteTab") }),
   z.object({ tabsetId: z.string(), type: z.literal("deleteTabset") }),
+  // `sizes` lines up with `weights`: an entry sets that child's definite
+  // `size`, and `null` leaves the child as it is.
   z.object({
     rowId: z.string(),
+    sizes: splitSizesSchema.optional(),
     type: z.literal("adjustSplit"),
     weights: splitWeightsSchema,
   }),

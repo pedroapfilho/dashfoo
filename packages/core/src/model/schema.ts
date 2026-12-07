@@ -52,10 +52,16 @@ const tabsetNodeSchema = z.object({
   children: z.array(tabNodeSchema),
   /** Shrunk to its tab strip; `weight` keeps the share it expands back to. */
   collapsed: z.boolean().optional(),
+  /** Its size while collapsed; without one it shrinks to its tab strip. */
+  collapsedSize: dimensionSchema.optional(),
+  /** How far past `min` a drag goes before it collapses; half the way to the collapsed size by default. */
+  collapseThreshold: dimensionSchema.optional(),
   collapsible: z.boolean().optional(),
   enableClose: z.boolean().optional(),
   enableDrag: z.boolean().optional(),
   enableMaximize: z.boolean().optional(),
+  /** When false no splitter resizes it, directly or by pushing through a sibling. */
+  enableResize: z.boolean().optional(),
   id: z.string(),
   max: dimensionSchema.optional(),
   min: dimensionSchema.optional(),
@@ -63,6 +69,8 @@ const tabsetNodeSchema = z.object({
   selected: z.number().int(),
   /** Tab ids, most recently selected first. Kept only under `tabSetSelectOnRemove: "recent"`. */
   selectionHistory: z.array(z.string()).optional(),
+  /** A definite size it keeps when its row resizes; siblings without one share the rest by `weight`. */
+  size: dimensionSchema.optional(),
   type: z.literal("tabset"),
   weight: z.number().default(DEFAULT_WEIGHT),
 });
@@ -72,10 +80,12 @@ const rowNodeSchema = z.object({
   get children(): z.ZodArray<z.ZodUnion<[typeof rowNodeSchema, typeof tabsetNodeSchema]>> {
     return z.array(z.union([rowNodeSchema, tabsetNodeSchema]));
   },
+  enableResize: z.boolean().optional(),
   id: z.string(),
   max: dimensionSchema.optional(),
   min: dimensionSchema.optional(),
   orientation: orientationSchema,
+  size: dimensionSchema.optional(),
   snap: snapSchema.optional(),
   type: z.literal("row"),
   weight: z.number().default(DEFAULT_WEIGHT),

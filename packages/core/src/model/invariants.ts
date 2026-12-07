@@ -79,6 +79,10 @@ const inheritSlot = (row: RowNode, survivor: RowChild): RowChild => {
     sized.max = row.max;
   }
 
+  if (row.size !== undefined) {
+    sized.size = row.size;
+  }
+
   if (sized.type === "row" && row.snap !== undefined) {
     return { ...sized, snap: row.snap };
   }

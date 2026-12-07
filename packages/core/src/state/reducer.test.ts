@@ -123,6 +123,20 @@ describe("reducer", () => {
     expect(next.layout.children.map((c) => c.weight)).toEqual([70, 30]);
   });
 
+  test("adjustSplit sets the definite sizes it names and leaves the rest", () => {
+    const next = reducer(baseModel(), {
+      rowId: "root",
+      sizes: [{ unit: "px", value: 280 }, null],
+      type: "adjustSplit",
+      weights: [1, 1],
+    });
+
+    expect(next.layout.children.map((c) => c.size)).toEqual([
+      { unit: "px", value: 280 },
+      undefined,
+    ]);
+  });
+
   test("adjustSplit ignores extra weights past the row's child count", () => {
     const next = reducer(baseModel(), {
       rowId: "root",

@@ -2,7 +2,7 @@ import { warn } from "../lib/warn";
 
 import { createNodeId } from "./ids";
 import { clampSelected } from "./invariants";
-import { DEFAULT_WEIGHT } from "./schema";
+import { DEFAULT_WEIGHT, dimensionSchema } from "./schema";
 import type {
   Dashfoo,
   Dimension,
@@ -17,8 +17,48 @@ import type {
 } from "./schema";
 import { findDuplicateIds } from "./tree";
 
-const toDimension = (value: number | Dimension): Dimension =>
-  typeof value === "number" ? { unit: "px", value } : value;
+/** A bare number is pixels; a string is a CSS length such as `"30%"` or `"18rem"`. */
+type DimensionInput = number | string | Dimension;
+
+const DIMENSION_PATTERN = /^(?<value>-?\d*\.?\d+)(?<unit>px|%|em|rem|vh|vw)$/v;
+
+const toDimension = (input: DimensionInput): Dimension => {
+  if (typeof input === "number") {
+    return { unit: "px", value: input };
+  }
+
+  if (typeof input !== "string") {
+    return input;
+  }
+
+  const groups = DIMENSION_PATTERN.exec(input.trim())?.groups;
+  const parsed = dimensionSchema.safeParse({ unit: groups?.unit, value: Number(groups?.value) });
+
+  if (!parsed.success) {
+    throw new Error(`[dashfoo] "${input}" is not a size: use a number or px, %, em, rem, vh or vw`);
+  }
+
+  return parsed.data;
+};
+
+type SizingOptions = {
+  max?: DimensionInput;
+  min?: DimensionInput;
+  size?: DimensionInput;
+};
+
+const SIZING_KEYS = ["max", "min", "size"] as const;
+
+const sizingOf = (
+  options: SizingOptions,
+): Partial<Record<(typeof SIZING_KEYS)[number], Dimension>> =>
+  Object.fromEntries(
+    SIZING_KEYS.flatMap((key) => {
+      const value = options[key];
+
+      return value === undefined ? [] : [[key, toDimension(value)]];
+    }),
+  );
 
 type TabOptions = {
   config?: Json;
@@ -36,73 +76,65 @@ const tab = (component: string, name: string, options: TabOptions = {}): TabNode
   id: options.id ?? component,
 });
 
-type TabsetOptions = {
+type TabsetOptions = SizingOptions & {
   collapsed?: boolean;
+  collapsedSize?: DimensionInput;
+  collapseThreshold?: DimensionInput;
   collapsible?: boolean;
   enableClose?: boolean;
   enableDrag?: boolean;
   enableMaximize?: boolean;
+  enableResize?: boolean;
   id?: string;
-  max?: number | Dimension;
-  min?: number | Dimension;
   name?: string;
   selected?: number;
   weight?: number;
 };
 
 const tabset = (children: Array<TabNode>, options: TabsetOptions = {}): TabsetNode => {
-  const { max, min, ...rest } = options;
+  const { collapsedSize, collapseThreshold, max: _max, min: _min, size: _size, ...rest } = options;
 
   const built: TabsetNode = {
     children,
     type: "tabset",
     ...rest,
+    ...sizingOf(options),
     id: options.id ?? createNodeId("tabset"),
     selected: clampSelected(children.length, options.selected ?? 0),
     weight: options.weight ?? DEFAULT_WEIGHT,
   };
 
-  if (max !== undefined) {
-    built.max = toDimension(max);
+  if (collapsedSize !== undefined) {
+    built.collapsedSize = toDimension(collapsedSize);
   }
 
-  if (min !== undefined) {
-    built.min = toDimension(min);
+  if (collapseThreshold !== undefined) {
+    built.collapseThreshold = toDimension(collapseThreshold);
   }
 
   return built;
 };
 
-type RowOptions = {
+type RowOptions = SizingOptions & {
+  enableResize?: boolean;
   id?: string;
-  max?: number | Dimension;
-  min?: number | Dimension;
   orientation?: RowNode["orientation"];
   snap?: SnapConfig;
   weight?: number;
 };
 
 const row = (children: RowNode["children"], options: RowOptions = {}): RowNode => {
-  const { max, min, ...rest } = options;
+  const { max: _max, min: _min, size: _size, ...rest } = options;
 
-  const built: RowNode = {
+  return {
     children,
     type: "row",
     ...rest,
+    ...sizingOf(options),
     id: options.id ?? createNodeId("row"),
     orientation: options.orientation ?? "row",
     weight: options.weight ?? DEFAULT_WEIGHT,
   };
-
-  if (max !== undefined) {
-    built.max = toDimension(max);
-  }
-
-  if (min !== undefined) {
-    built.min = toDimension(min);
-  }
-
-  return built;
 };
 
 type FloatOptions = {
@@ -145,6 +177,6 @@ const model = (layout: RowNode, options: ModelOptions = {}): Dashfoo => {
   return built;
 };
 
-export { floatNode, model, row, tab, tabset };
+export { floatNode, model, row, tab, tabset, toDimension };
 
-export type { FloatOptions, ModelOptions, RowOptions, TabOptions, TabsetOptions };
+export type { DimensionInput, FloatOptions, ModelOptions, RowOptions, TabOptions, TabsetOptions };

@@ -72,6 +72,12 @@ const applyAction = (draft: Dashfoo, action: Action): void => {
         if (weight !== undefined) {
           child.weight = weight;
         }
+
+        const size = action.sizes?.at(index);
+
+        if (size) {
+          child.size = size;
+        }
       }
 
       return;
