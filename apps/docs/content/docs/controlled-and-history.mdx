@@ -91,8 +91,8 @@ const dispatchToHistory = (history: History, action: Action): History => {
 ```
 
 A splitter drag still undoes as a single step, but not because the history
-folds anything: the resize layer (react-resizable-panels v4) commits one
-`adjustSplit` when the drag is released, not a burst of actions per frame.
+folds anything: the resize engine writes sizes straight to the DOM while the
+pointer moves and commits one `adjustSplit` when the drag is released.
 The reasoning is recorded in
 [`packages/core/src/state/history.ts`](https://github.com/pedroapfilho/dashfoo/blob/main/packages/core/src/state/history.ts).
 

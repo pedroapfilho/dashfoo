@@ -27,7 +27,7 @@ layout engine are welded together.
 
 dashfoo splits along the same fault line that FlexLayout couldn't. `@dashfoo/core`
 is a pure engine (zod schema, structuredClone reducer, XState machines, geometry).
-`@dashfoo/react` renders the markup and wires the rrp / dnd-kit adapters. The open
+`@dashfoo/react` renders the markup and wires the resize engine and the dnd-kit adapter. The open
 question for `@dashfoo/react`: how much look does it ship?
 
 Shipping a stylesheet would reintroduce FlexLayout's problem in a new package.
@@ -50,8 +50,8 @@ internal class names (there are none). The values shipped today:
 | `data-dashfoo`    | Element                                               | Source                           |
 | ----------------- | ----------------------------------------------------- | -------------------------------- |
 | `layout`          | layout root                                           | `layout/layout-root.tsx`         |
-| `row`             | the rrp `Group`                                       | `layout/row-view.tsx`            |
-| `splitter`        | the rrp `Separator`                                   | `layout/row-view.tsx`            |
+| `row`             | a split of panes                                      | `layout/row-view.tsx`            |
+| `splitter`        | the resize handle between two panes                   | `layout/row-splitter.tsx`        |
 | `tabset`          | tabset container                                      | `tabset/tabset-root.tsx`         |
 | `tabstrip`        | strip row (tablist + toolbar)                         | `tabset/tabset-tablist.tsx`      |
 | `tablist`         | scrolling viewport around the `role="tablist"` marker | `tabset/tabset-tablist.tsx`      |
@@ -68,8 +68,8 @@ internal class names (there are none). The values shipped today:
 State that the consumer styles against rides on standard ARIA and small data
 attributes, not class toggles: `aria-selected` / `aria-pressed` for the active
 tab, `data-dragging` on a tab-item mid-drag, `data-drop-target` on a hovered tabset,
-`data-separator` /
-`aria-orientation` on the rrp splitters. The demo's selection underline is a pure
+`data-disabled` /
+`aria-orientation` on the splitters. The demo's selection underline is a pure
 CSS read of that contract:
 
 ```css
@@ -84,7 +84,7 @@ CSS read of that contract:
 The inline `style` objects in the views set flex / grid / sizing / position and
 nothing else. `tabsetStyle` is `display: flex; flex-direction: column;
 height/width: 100%; min-height/width: 0` so the tabset fills its parent whether
-that parent is a flex item or rrp's block wrapper. None of these objects carry a
+that parent is a flex item or a block wrapper. None of these objects carry a
 color, font, border, radius, or shadow. Those belong to the consumer.
 
 ### 3. The one painted element exposes overridable CSS variables

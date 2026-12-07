@@ -19,8 +19,8 @@ dashfoo needs three things from its state layer that a plain store doesn't give 
    rather than flooding the past stack.
 
    > **Amendment (2026-06).** The coalescing described here (and the "possibly
-   > coalesced" entry below) was later removed. rrp v4 commits one `adjustSplit`
-   > per splitter release, so a resize drag is naturally one undo step, and
+   > coalesced" entry below) was later removed. The resize layer commits one
+   > `adjustSplit` per splitter release, so a resize drag is naturally one undo step, and
    > `History` carries no coalescing key. Every dispatched action is its own
    > history entry.
 

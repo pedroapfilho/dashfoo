@@ -12,9 +12,9 @@ radius, spacing, the look of a tab or a dock indicator) is yours to write
 against the `data-dashfoo` selectors. The package owns the geometry; you own the
 paint.
 
-It builds on three engines:
+It builds on three pieces:
 
-- **[react-resizable-panels](https://github.com/bvaughn/react-resizable-panels)** for splitter resize (the resize adapter is the only file that imports it).
+- **Its own resize engine** for splitters: CSS lays the split out from the model, a pointer gesture writes sizes straight to the DOM, and the math is pure functions in `@dashfoo/core` ([ADR 0006](../../docs/adr/0006-own-resize-engine.md)).
 - **[@dnd-kit/dom](https://github.com/clauderic/dnd-kit) 0.5**, the framework-agnostic core (no React bindings), for drag (touched only by the drag adapter in `src/drag/`, which a lint guard enforces; pointer-only). Tabsets are dnd-kit droppables behind a custom occlusion-aware collision detector; the preview chip rides the Feedback plugin's `overlay` accessor.
 - **[@dashfoo/core](https://www.npmjs.com/package/@dashfoo/core)** for the document: a zod schema, a pure reducer, the undo/redo history, and the XState machine that drives the drag lifecycle.
 
@@ -90,6 +90,9 @@ a sized parent and add your CSS (see the [attribute reference](#data-dashfoo-att
 | `dragGroupScope`          | `"origin" \| "app"`                                                     | `"origin"` | `"app"` keeps this layout's drags within this copy of the app.                                                                                                                                                                                                                                                                                                                                                                              |
 | `edgeDocking`             | `boolean`                                                               | `true`     | Let tabs and tabsets be dropped at the layout's edges, beside everything else, as a sidebar or bottom panel.                                                                                                                                                                                                                                                                                                                                |
 | `onTearOff`               | `(request: TearOffRequest) => boolean`                                  | none       | Called when a tab or tabset is released outside the window; return `true` to remove it (`tearOff`).                                                                                                                                                                                                                                                                                                                                         |
+| `resizePreview`           | `"panes" \| "splitter"`                                                 | `"panes"`  | `"splitter"` moves only the splitter during a drag and resizes on release. See [Sizing and resizing](#sizing-and-resizing).                                                                                                                                                                                                                                                                                                                 |
+| `onResize`                | `(event: SplitResizeEvent) => void`                                     | none       | Called on every frame of a splitter drag with the split's live pixel sizes.                                                                                                                                                                                                                                                                                                                                                                 |
+| `className`, `id`         | `string`                                                                | none       | Forwarded to the layout root.                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `resizableSplits`         | `boolean`                                                               | `true`     | Allow dragging the splitters; `false` disables them in place (gutters keep their size).                                                                                                                                                                                                                                                                                                                                                     |
 | `keepMounted`             | `boolean \| "activity"`                                                 | `false`    | Keep inactive tab panels mounted (hidden) so their state survives a tab switch. `"activity"` renders them in a hidden React `<Activity>` instead, which keeps state but pauses their effects (React 19.2+; older React keeps them mounted and warns). The selected tab's content always server-renders.                                                                                                                                     |
 | `responsive`              | `{ maxWidth: number; orientation? }`                                    | (none)     | At/below `maxWidth` (the layout's own container width) render a stacked column and lock drag + resize. View-only projection: no remount, state preserved. See below.                                                                                                                                                                                                                                                                        |
@@ -99,15 +102,15 @@ You must pass either `model` or `defaultModel`. Passing neither throws.
 
 The capability props (`editable`, `restructurable`, `closableTabs`,
 `renamableTabs`, `maximizable`, `floatable`, `draggableTabs`,
-`draggableTabsets`, `dragGroup`, `dragGroupScope`, `edgeDocking`, `onTearOff`, `resizableSplits`,
-`keepMounted`, `snap`) are the exported
+`draggableTabsets`, `dragGroup`, `dragGroupScope`, `edgeDocking`, `onTearOff`, `onResize`,
+`resizableSplits`, `resizePreview`, `keepMounted`, `snap`) are the exported
 `LayoutOptions` type. `DashfooLayout` passes them through to `Layout.Root`,
 which takes the same type and resolves every default above in one place. With
 `responsive`, the compact locks override `maximizable` and `restructurable`.
 
 A `ref` exposes a `DashfooHandle` for imperative control:
-`addTab`, `closeTab`, `selectTab`, `renameTab`, `maximizeTabset`, `collapseTabset`,
-`expandTabset`, `floatTab`,
+`addTab`, `closeTab`, `closeTabset`, `moveTab`, `moveTabset`, `selectTab`, `renameTab`,
+`maximizeTabset`, `collapseTabset`, `expandTabset`, `resize(nodeId, size)`, `floatTab`,
 `floatTabset`, `dockFloat`, `setFloatMinimized`, `dispatch`, `getModel`, `undo` / `redo` / `canUndo` / `canRedo`,
 `getTablistSpace(tabsetId)` / `onTablistSpaceChange(tabsetId, listener)` (see
 [Tablist space](#tablist-space)), and `resetLayout()` (reset to the original `defaultModel`, clearing undo history and
@@ -229,12 +232,72 @@ ignores `editable`; maximize is view state, not a structural edit).
 { id: "logs", type: "tab", name: "Logs", component: "logs", enableClose: false }
 ```
 
-### Panel sizing
+### Sizing and resizing
 
-Rows and tabsets can carry `min` and `max` dimensions from `@dashfoo/core`.
-`DashfooLayout` passes those constraints to `react-resizable-panels`. When a
-tabset has no node-level `min`, it uses `global.tabSetMinSize`; when that global
-is omitted, the React adapter falls back to `320px`.
+Every size is declared on a model node, so it serializes, persists and
+server-renders with the rest of the layout. The builders take a number
+(pixels) or a CSS length string in `px`, `%`, `em`, `rem`, `vh` or `vw`.
+
+```ts
+row([
+  tabset([tab("files", "Files")], { size: 240, min: 160, max: 420, collapsible: true }),
+  tabset([tab("editor", "Editor")]),
+  tabset([tab("inspector", "Inspector")], { size: "18rem", enableResize: false }),
+]);
+```
+
+| Attribute           | On          | Meaning                                                                                                        |
+| ------------------- | ----------- | -------------------------------------------------------------------------------------------------------------- |
+| `weight`            | row, tabset | Share of the space left after sized siblings. Default `1`.                                                     |
+| `size`              | row, tabset | A definite length the node keeps when its split resizes. A `%` is a share of the split.                        |
+| `min` / `max`       | row, tabset | Constraints. A tabset with no `min` uses `global.tabSetMinSize`, or `320px` when that is omitted.              |
+| `collapsible`       | tabset      | May collapse: by its button, by `Enter` on its splitter, or by dragging past `min`.                            |
+| `collapsedSize`     | tabset      | Its size while collapsed. Without one it shrinks to its tab strip.                                             |
+| `collapseThreshold` | tabset      | How far past `min` a drag goes before it collapses. Default: half way to the collapsed size.                   |
+| `enableResize`      | row, tabset | `false` locks the node: no splitter resizes it, and a splitter with only locked nodes on one side is disabled. |
+
+A node with a `px`, `em` or `rem` size keeps its pixels when the window
+resizes and its weighted siblings take the change. A weight, or a `%` size,
+keeps its share. A split made only of sized nodes lets the last one fill the
+rest. Pixel minimums a split is too small for yield in proportion rather than
+overflow.
+
+The split is laid out by CSS from those attributes, so the sizes are already in
+the server-rendered HTML and nothing shifts on hydration. Dragging a splitter
+writes to the panes directly, once per animation frame, with no React render;
+the model changes once, on release, as one `adjustSplit` (or one
+`setTabsetCollapsed` when the drag crossed a collapse), which is also one undo
+step.
+
+Splitters are WAI-ARIA window splitters (`role="separator"`, focusable):
+
+| Input                         | Effect                                                                                  |
+| ----------------------------- | --------------------------------------------------------------------------------------- |
+| Drag                          | Resizes, pushing through panes at their limits. The model changes on release.           |
+| Drag where two splitters meet | Resizes both splits.                                                                    |
+| Double click                  | Shares the space of the two panes beside it evenly.                                     |
+| Arrow keys                    | Move the boundary 5% of the split per press (left/right or up/down, by orientation).    |
+| `Home` / `End`                | Take the boundary as far as the panes allow. A collapsible pane collapses at the limit. |
+| `Enter`                       | Collapses or expands the collapsible pane beside the splitter.                          |
+
+Horizontal splits follow the writing direction, so right-to-left layouts resize
+the way they read.
+
+Two props shape the gesture:
+
+| Prop            | Type                                | Default   | Description                                                                                                       |
+| --------------- | ----------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------- |
+| `resizePreview` | `"panes" \| "splitter"`             | `"panes"` | `"splitter"` moves only the splitter while it is dragged and resizes the panes on release, for expensive content. |
+| `onResize`      | `(event: SplitResizeEvent) => void` | none      | Called on every frame of a drag with `{ rowId, boundary, sizes, collapsed }`, sizes in layout pixels.             |
+
+`onModelChange` is the committed counterpart of `onResize`. Imperatively,
+`ref.current.resize(nodeId, "30%")` gives a node a definite size, and
+`dispatch({ type: "adjustSplit", rowId, weights, sizes? })` sets a whole split.
+
+The splitter's hit area is `--dashfoo-splitter-hit` wide and centred on it:
+`10px` by default and `20px` under `@media (pointer: coarse)`. Set the variable
+on `[data-dashfoo="splitter"]` to change it. While a split is being resized its
+row carries `data-dashfoo-resizing`.
 
 ## External drag sources
 
@@ -501,48 +564,49 @@ Every styleable element carries a `data-dashfoo` attribute. Selectors are stable
 target them in your stylesheet. The required `@dashfoo/react/styles.css` owns
 structure and consumes runtime geometry through CSS custom properties.
 
-| `data-dashfoo` value | Element         | Notes                                                                                                                                          |
-| -------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `layout`             | root `div`      | The outer container. `display: flex` over the full parent.                                                                                     |
-| `row`                | rrp `Group`     | A resizable row/column. `orientation` comes from the node.                                                                                     |
-| `layout-empty`       | `div`           | Fills a layout with no tabsets left and takes the drop that seeds its first one.                                                               |
-| `splitter`           | rrp `Separator` | Resize handle between siblings (also matches `[data-separator]`, see below).                                                                   |
-| `tabset`             | `div`           | A tabbed region. Carries `data-tabset-id`, `data-dragging-source`, `data-tab-location`, `data-collapsed` and `data-collapsed-to-fit`.          |
-| `tabstrip`           | `div`           | The strip row: tablist plus a trailing toolbar slot.                                                                                           |
-| `tablist`            | `div`           | The scrolling viewport around the tabs. An inner `span` carries `role="tablist"` and owns the tabs through `aria-owns`.                        |
-| `tab-item`           | `span`          | Wraps one tab's button and its close button. `data-dragging` while dragged.                                                                    |
-| `tab`                | `button`        | `role="tab"`. Carries `aria-selected` and `data-tab-id`.                                                                                       |
-| `tab-close`          | `button`        | Per-tab close. `aria-label="Close <name>"`.                                                                                                    |
-| `tab-rename`         | `input`         | Inline rename editor, shown during a rename.                                                                                                   |
-| `tabset-toolbar`     | `div`           | Trailing controls in the strip: overflow menu, grip, custom toolbar slot, pop-out, maximize.                                                   |
-| `tab-overflow-root`  | `div`           | Wraps the overflow trigger and its menu; rendered when tabs don't fit the strip.                                                               |
-| `tab-overflow`       | `button`        | Overflow menu trigger. `aria-label="More tabs"`.                                                                                               |
-| `tab-overflow-menu`  | `div`           | `role="menu"`, lists the hidden tabs while open.                                                                                               |
-| `tab-overflow-item`  | `button`        | `role="menuitem"`, one hidden tab; selecting it activates the tab.                                                                             |
-| `tabset-grip`        | `button`        | Drags the whole tabset. `aria-label="Move tabset"`; shown when the tabset can be dragged whole and is not maximized.                           |
-| `tabset-float`       | `button`        | Floats the tabset into a movable overlay. `aria-label="Float panel"`; shown when `floatable` is on and not maximized.                          |
-| `tabset-maximize`    | `button`        | Maximize/restore toggle. `aria-pressed` reflects state.                                                                                        |
-| `tabcontent`         | `div`           | `role="tabpanel"`, the active tab's content (or empty when none).                                                                              |
-| `float-overlay`      | `div`           | The `pointer-events: none` overlay covering the layout; holds the floats. Always rendered, so a new float opens in its coordinates.            |
-| `float`              | `div`           | A floating panel's elevated frame. `display: flex; flex-direction: column`, positioned absolutely.                                             |
-| `float-titlebar`     | `div`           | The float's drag handle / title bar (grip + title + dock control). `data-editable` while the layout is editable; `cursor: default` without it. |
-| `float-grip`         | `span`          | Drag-affordance dots in the title bar (decorative, `aria-hidden`).                                                                             |
-| `float-title`        | `span`          | The float's window title (its own name); double-click to rename. `aria-hidden` grip precedes it.                                               |
-| `float-rename`       | `input`         | The inline title editor, shown while renaming. `aria-label="Rename <name>"`.                                                                   |
-| `float-minimize`     | `button`        | Collapses the float to a chip. `aria-label="Minimize panel"`.                                                                                  |
-| `float-dock`         | `button`        | Docks the panel back into the main layout. `aria-label="Dock panel back into the main layout"`.                                                |
-| `float-body`         | `div`           | The float's content area; holds the panel's layout.                                                                                            |
-| `float-resize`       | `div`           | An edge/corner resize handle (eight in total); `data-edge` is the direction.                                                                   |
-| `float-chip`         | `button`        | A minimized float: a rounded chip you click (or drag) to restore. Clamped on screen by `--dashfoo-chip-width` / `--dashfoo-chip-height`.       |
-| `float-chip-label`   | `span`          | The chip's panel title.                                                                                                                        |
-| `dock-indicator`     | `div`           | The drop preview: insertion line, zone or edge pane. One per drag; `data-idle` off any target. `pointer-events: none`.                         |
-| `drag-preview`       | `div`           | The chip that follows the pointer during a drag, showing the dragged label. `pointer-events: none`; `data-tear-off` outside the window.        |
-| `icon`               | `svg`           | The built-in close, grip, maximize, float, minimize, dock and overflow icons. `aria-hidden`, `pointer-events: none`.                           |
+| `data-dashfoo` value | Element    | Notes                                                                                                                                          |
+| -------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `layout`             | root `div` | The outer container. `display: flex` over the full parent.                                                                                     |
+| `row`                | `div`      | A split. `data-orientation` is the node's; `data-dashfoo-resizing` while one of its splitters is in use.                                       |
+| `pane`               | `div`      | One child of a split, holding a tabset or a nested row. Carries `data-node-id`; `data-collapsed` while collapsed.                              |
+| `layout-empty`       | `div`      | Fills a layout with no tabsets left and takes the drop that seeds its first one.                                                               |
+| `splitter`           | `div`      | `role="separator"`, the resize handle between two panes. `data-disabled` when it cannot resize; `data-dashfoo-crossing` while dragging two.    |
+| `tabset`             | `div`      | A tabbed region. Carries `data-tabset-id`, `data-dragging-source`, `data-tab-location`, `data-collapsed` and `data-collapsed-to-fit`.          |
+| `tabstrip`           | `div`      | The strip row: tablist plus a trailing toolbar slot.                                                                                           |
+| `tablist`            | `div`      | The scrolling viewport around the tabs. An inner `span` carries `role="tablist"` and owns the tabs through `aria-owns`.                        |
+| `tab-item`           | `span`     | Wraps one tab's button and its close button. `data-dragging` while dragged.                                                                    |
+| `tab`                | `button`   | `role="tab"`. Carries `aria-selected` and `data-tab-id`.                                                                                       |
+| `tab-close`          | `button`   | Per-tab close. `aria-label="Close <name>"`.                                                                                                    |
+| `tab-rename`         | `input`    | Inline rename editor, shown during a rename.                                                                                                   |
+| `tabset-toolbar`     | `div`      | Trailing controls in the strip: overflow menu, grip, custom toolbar slot, pop-out, maximize.                                                   |
+| `tab-overflow-root`  | `div`      | Wraps the overflow trigger and its menu; rendered when tabs don't fit the strip.                                                               |
+| `tab-overflow`       | `button`   | Overflow menu trigger. `aria-label="More tabs"`.                                                                                               |
+| `tab-overflow-menu`  | `div`      | `role="menu"`, lists the hidden tabs while open.                                                                                               |
+| `tab-overflow-item`  | `button`   | `role="menuitem"`, one hidden tab; selecting it activates the tab.                                                                             |
+| `tabset-grip`        | `button`   | Drags the whole tabset. `aria-label="Move tabset"`; shown when the tabset can be dragged whole and is not maximized.                           |
+| `tabset-float`       | `button`   | Floats the tabset into a movable overlay. `aria-label="Float panel"`; shown when `floatable` is on and not maximized.                          |
+| `tabset-maximize`    | `button`   | Maximize/restore toggle. `aria-pressed` reflects state.                                                                                        |
+| `tabcontent`         | `div`      | `role="tabpanel"`, the active tab's content (or empty when none).                                                                              |
+| `float-overlay`      | `div`      | The `pointer-events: none` overlay covering the layout; holds the floats. Always rendered, so a new float opens in its coordinates.            |
+| `float`              | `div`      | A floating panel's elevated frame. `display: flex; flex-direction: column`, positioned absolutely.                                             |
+| `float-titlebar`     | `div`      | The float's drag handle / title bar (grip + title + dock control). `data-editable` while the layout is editable; `cursor: default` without it. |
+| `float-grip`         | `span`     | Drag-affordance dots in the title bar (decorative, `aria-hidden`).                                                                             |
+| `float-title`        | `span`     | The float's window title (its own name); double-click to rename. `aria-hidden` grip precedes it.                                               |
+| `float-rename`       | `input`    | The inline title editor, shown while renaming. `aria-label="Rename <name>"`.                                                                   |
+| `float-minimize`     | `button`   | Collapses the float to a chip. `aria-label="Minimize panel"`.                                                                                  |
+| `float-dock`         | `button`   | Docks the panel back into the main layout. `aria-label="Dock panel back into the main layout"`.                                                |
+| `float-body`         | `div`      | The float's content area; holds the panel's layout.                                                                                            |
+| `float-resize`       | `div`      | An edge/corner resize handle (eight in total); `data-edge` is the direction.                                                                   |
+| `float-chip`         | `button`   | A minimized float: a rounded chip you click (or drag) to restore. Clamped on screen by `--dashfoo-chip-width` / `--dashfoo-chip-height`.       |
+| `float-chip-label`   | `span`     | The chip's panel title.                                                                                                                        |
+| `dock-indicator`     | `div`      | The drop preview: insertion line, zone or edge pane. One per drag; `data-idle` off any target. `pointer-events: none`.                         |
+| `drag-preview`       | `div`      | The chip that follows the pointer during a drag, showing the dragged label. `pointer-events: none`; `data-tear-off` outside the window.        |
+| `icon`               | `svg`      | The built-in close, grip, maximize, float, minimize, dock and overflow icons. `aria-hidden`, `pointer-events: none`.                           |
 
-The `splitter` handle is dashfoo's name; react-resizable-panels also stamps the
-same element with `data-separator` and an `aria-orientation` of `vertical` or
-`horizontal`. Either selector works. Orientation lives on the separator, so size
-the handle and pick the cursor off `[data-separator][aria-orientation="..."]`.
+The `splitter` carries an `aria-orientation` of `vertical` (between side-by-side
+panes) or `horizontal` (between stacked ones). `styles.css` gives it no size, so
+size the handle off `[data-dashfoo="splitter"][aria-orientation="..."]` or the
+gutter collapses. It does set the resize cursor and the hit area.
 
 ### Minimized chip size
 
@@ -651,7 +715,7 @@ pattern as `Panel`:
 | ----------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Layout.Root`           | `div[data-dashfoo="layout"]`             | Creates the layout store and the drag root. Takes `model`, `dispatch`, `renderers`, and `LayoutOptions`.                                                       |
 | `Layout.DragLayer`      | none (overlays)                          | Opts the tree into the enclosing `Layout.Root`'s drag root. Omit it and everything else still works, just without dragging.                                    |
-| `Layout.Rows`           | rrp split tree                           | Renders a `RowNode` recursively, or only the maximized tabset while one in it is maximized. `renderTabset` swaps in a custom tabset composition at every leaf. |
+| `Layout.Rows`           | the split tree                           | Renders a `RowNode` recursively, or only the maximized tabset while one in it is maximized. `renderTabset` swaps in a custom tabset composition at every leaf. |
 | `Layout.Tabset`         | the stock `Tabset.*` composition         | The stock tabset composition, for leaves that don't need custom chrome.                                                                                        |
 | `Layout.FloatLayer`     | overlay                                  | Wrap the tree's content to enable floating panels; renders `model.floats` as draggable overlays. Takes `floats`.                                               |
 | `Tabset.Root`           | `div[data-dashfoo="tabset"]`             | Per-tabset store, drop registration, overflow measurement, focus restore after close; sets `data-tabset-id`.                                                   |
@@ -752,6 +816,8 @@ type LayoutDragLayerProps;
 type LayoutFloatLayerProps;
 type LayoutRowsProps;
 type LayoutTabsetProps;
+type SplitResizeEvent; // { rowId, boundary, sizes, collapsed }: what `onResize` receives
+type ResizePreview; // "panes" | "splitter"
 
 // Tabset primitives
 Tabset; // Tabset.Root / .TabStrip / .Tablist / .Tab / .Trigger / .RenameInput / .CloseButton / .Content / .Toolbar / .OverflowMenu / .Grip / .CollapseButton / .MaximizeButton / .FloatButton
@@ -816,6 +882,9 @@ so they remain independently accessible without becoming invalid tablist childre
 Keep `Tabset.Trigger` inside `Tabset.Tab` and use the parts together; avoid
 styling the internal semantic marker. Native compound parts forward refs on
 React 18.3 and React 19. Docking itself remains pointer-only.
+
+On a focused tab, the arrow keys, `Home` and `End` move the selection, and
+`Delete` closes the tab when it is closable.
 
 The compact projection retains nested row identities so mounted widget state survives ordinary breakpoint changes. Entering compact mode from a maximized view, moving a tab between tabsets, or supplying a different tree can remount content; keep durable application state outside panel components.
 

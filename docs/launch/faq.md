@@ -48,8 +48,8 @@ pointer interactions. Consumer chrome needs its own accessibility assessment.
 
 ## What are the dependencies and bundle cost?
 
-React and React DOM are peers. Zod, XState, Zustand, dnd-kit, and
-react-resizable-panels are installed dependencies. The consumer measurement report
+React and React DOM are peers. Zod, XState, Zustand and dnd-kit are installed
+dependencies. Split resizing is dashfoo's own code, with no resize library behind it. The consumer measurement report
 compares a production starter build against a React-only baseline; package tarball
 size is not used as a claim about application bundle cost.
 
