@@ -128,8 +128,9 @@ and no guards, the same shape as the float gesture, and is written the same way.
 focusable, with `aria-orientation`, `aria-controls`, and a name taken from the
 pane before it ("Resize Files"). `aria-valuenow/min/max` are that pane's share
 of the split. The server renders an estimate from the weights; the splitter
-that has focus, the one assistive technology reads, gets the measured value
-and the reachable limits.
+that has focus, the one assistive technology reads, reports the measured value
+and the limits `Home` and `End` would reach, and goes back to the estimate on
+blur.
 
 - **Keyboard**: arrows move the boundary 5% of the split. `Home` and `End` take
   it as far as the panes allow, which collapses a collapsible pane at the
@@ -196,10 +197,10 @@ builds alternating on the same machine. The baseline is main, on rrp 4.24.
 
 What that says: the React work is gone and scripting is about half in both
 scenarios. On the light layout that is a 9% lower total. On the heavy one the
-browser's own layout of the resized content is three quarters of the cost and
-is the same job for both engines, so the totals are level. Style and layout
-time read 6 to 8% higher than rrp in every run; the cause is not identified,
-and it is smaller than what scripting saves.
+totals are level: most of that time is work both engines share, the browser
+laying out and painting the resized content, and scripting is 5% of it. Style
+and layout time read 6 to 9% higher than rrp in every run; the cause is not
+identified, and it is smaller than what scripting saves.
 
 The first version of this engine wrote the live sizes as custom properties
 and lost this comparison: 1513 ms of style recalculation on the heavy layout

@@ -208,8 +208,14 @@ describe("keyboard resizing", () => {
 
     expect(splitter()).toHaveAttribute("aria-valuenow", "40");
     expect(splitter()).toHaveAttribute("aria-valuemin", "10");
-    expect(splitter()).toHaveAttribute("aria-valuemax", "80");
+    expect(splitter()).toHaveAttribute("aria-valuemax", "68");
     expect(splitter()).toHaveAccessibleName("Resize A");
+
+    fireEvent.blur(splitter());
+
+    expect(splitter()).toHaveAttribute("aria-valuenow", "50");
+    expect(splitter()).toHaveAttribute("aria-valuemin", "0");
+    expect(splitter()).toHaveAttribute("aria-valuemax", "100");
   });
 
   test("a locked layout ignores the keys", () => {
@@ -235,7 +241,10 @@ describe("pointer resizing", () => {
 
     expect(actions).toEqual([{ rowId: "root", type: "adjustSplit", weights: [1.1, 0.9] }]);
     expect(pane("a").style.getPropertyValue("flex-grow")).toBe("");
-    expect(pane("a").style.getPropertyValue("--dashfoo-pane-grow")).toBe("1.1");
+    expect(
+      Number(pane("a").style.getPropertyValue("--dashfoo-pane-grow")) /
+        Number(pane("b").style.getPropertyValue("--dashfoo-pane-grow")),
+    ).toBeCloseTo(1.1 / 0.9);
   });
 
   test("the live sizes sit on the panes' own flex while the drag lasts", async () => {
@@ -273,6 +282,31 @@ describe("pointer resizing", () => {
 
     expect(actions).toEqual([]);
     expect(pane("a").style.getPropertyValue("flex-grow")).toBe("");
+  });
+
+  test("a press beside a snap line commits nothing without a move", () => {
+    widths.set("a", 490).set("b", 510);
+
+    const { actions } = renderLayout(twoPanes(), { snap: { divisions: 2, threshold: 4 } });
+
+    drag(490, 490);
+
+    expect(actions).toEqual([]);
+  });
+
+  test("a double click beside a locked pane does nothing", () => {
+    widths.set("a", 200).set("b", 300).set("c", 500);
+
+    const { actions } = renderLayout(
+      model(row([leaf("a"), leaf("b", { enableResize: false }), leaf("c")], { id: "root" })),
+    );
+
+    const [first] = screen.getAllByRole("separator");
+
+    assert(first, "the first splitter is not rendered");
+    fireEvent.doubleClick(first);
+
+    expect(actions).toEqual([]);
   });
 
   test("a press without a move commits nothing", () => {

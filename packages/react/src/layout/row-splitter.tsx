@@ -2,10 +2,11 @@
 
 import type { RowNode } from "@dashfoo/core";
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { PART } from "../lib/parts";
 
+import type { SplitterValues } from "./split-measure";
 import type { SplitterControl } from "./split-pointer";
 import { equalizeSplit, registerSplitter, startSplitDrag, stepSplit } from "./split-pointer";
 
@@ -28,18 +29,48 @@ const extentOf = (splitter: HTMLElement, orientation: RowNode["orientation"]): n
   return (orientation === "row" ? row?.offsetWidth : row?.offsetHeight) ?? 0;
 };
 
-/**
- * The exact position and limits need a measurement, so they are written only
- * for the splitter that has focus, which is the one assistive technology reads.
- */
-const describeSplitter = (splitter: HTMLElement, control: SplitterControl): void => {
-  const values = control.describe();
+const sameValues = (a: SplitterValues | null, b: SplitterValues | null): boolean =>
+  a?.max === b?.max && a?.min === b?.min && a?.now === b?.now;
 
-  if (values) {
-    splitter.setAttribute("aria-valuenow", String(values.now));
-    splitter.setAttribute("aria-valuemin", String(values.min));
-    splitter.setAttribute("aria-valuemax", String(values.max));
-  }
+/**
+ * The exact position and limits need a measurement, so only the splitter that
+ * has focus, the one assistive technology reads, carries them; the rest report
+ * the model's estimate.
+ */
+const useMeasuredValues = (
+  control: SplitterControl,
+): {
+  handleBlur: () => void;
+  handleFocus: () => void;
+  values: SplitterValues | null;
+} => {
+  const [values, setValues] = useState<SplitterValues | null>(null);
+  const focused = useRef(false);
+
+  const measure = (): void => {
+    const next = control.describe();
+
+    setValues((current) => (sameValues(current, next) ? current : next));
+  };
+
+  // After every commit, because any model change can move the boundary.
+  useLayoutEffect(() => {
+    if (focused.current) {
+      measure();
+    }
+  });
+
+  return {
+    handleBlur: () => {
+      focused.current = false;
+      setValues(null);
+    },
+    handleFocus: () => {
+      focused.current = true;
+      measure();
+    },
+    values,
+  };
 };
 
 /**
@@ -56,16 +87,7 @@ const RowSplitter = ({
   orientation,
   value,
 }: RowSplitterProps): ReactNode => {
-  const elementRef = useRef<HTMLDivElement | null>(null);
-
-  // React rewrites the estimate whenever the model changes; the focused splitter takes the measured value back.
-  useLayoutEffect(() => {
-    const element = elementRef.current;
-
-    if (element?.ownerDocument.activeElement === element && element) {
-      describeSplitter(element, control);
-    }
-  });
+  const measured = useMeasuredValues(control);
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>): void => {
     if (event.button === 0 && !disabled) {
@@ -101,19 +123,17 @@ const RowSplitter = ({
       aria-disabled={disabled || undefined}
       aria-label={label === undefined ? "Resize" : `Resize ${label}`}
       aria-orientation={orientation === "row" ? "vertical" : "horizontal"}
-      aria-valuemax={100}
-      aria-valuemin={0}
-      aria-valuenow={Math.round(value)}
+      aria-valuemax={measured.values?.max ?? 100}
+      aria-valuemin={measured.values?.min ?? 0}
+      aria-valuenow={measured.values?.now ?? Math.round(value)}
       data-dashfoo={PART.splitter}
       data-disabled={disabled ? "" : undefined}
+      onBlur={measured.handleBlur}
       onDoubleClick={handleDoubleClick}
-      onFocus={(event) => {
-        describeSplitter(event.currentTarget, control);
-      }}
+      onFocus={measured.handleFocus}
       onKeyDown={handleKeyDown}
       onPointerDown={handlePointerDown}
       ref={(element) => {
-        elementRef.current = element;
         registerSplitter(element, control);
       }}
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an `hr` would bring a border and margins into a headless part

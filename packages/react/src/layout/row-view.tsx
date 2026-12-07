@@ -144,10 +144,10 @@ const useRowSplit = (node: RowNode): RowSplit => {
 
   const elementRef = useMemo(() => mergeRefs<HTMLDivElement>(gutterRef, setGroup), [gutterRef]);
 
-  // A collapse crossed mid-drag is rendered at once, so the pane shows its strip in the frame it takes the strip's size.
-  const showLive = (value: ReadonlyMap<string, boolean> | null): void => {
-    if (value === null) {
-      setLive(null);
+  // A collapse crossed or undone mid-drag is rendered at once, so the pane shows what its new size is for in the same frame.
+  const showLive = (value: ReadonlyMap<string, boolean> | null, ended: boolean): void => {
+    if (ended) {
+      setLive(value);
     } else {
       // oxlint-disable-next-line node/no-sync -- React's flushSync, not a blocking Node call
       flushSync(() => {

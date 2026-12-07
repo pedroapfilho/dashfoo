@@ -19,8 +19,8 @@ type ResizePreview = "panes" | "splitter";
 
 type SessionOptions = MeasureOptions & {
   dispatch: (action: Action) => void;
-  /** Must have rendered the change by the time it returns, except for `null`, which ends the gesture. */
-  onLiveCollapse: (collapsed: ReadonlyMap<string, boolean> | null) => void;
+  /** Must have rendered the change by the time it returns, unless `ended`: the commit that follows renders it. */
+  onLiveCollapse: (collapsed: ReadonlyMap<string, boolean> | null, ended: boolean) => void;
   onResize: ((event: SplitResizeEvent) => void) | undefined;
   preview: ResizePreview;
   snap: SnapGrid;
@@ -156,7 +156,7 @@ const beginSplitSession = (
       // Before the write: a pane that sizes itself has to be showing its strip by then.
       if (String([...(nextLive ?? [])]) !== String([...(live ?? [])])) {
         live = nextLive;
-        onLiveCollapse(live);
+        onLiveCollapse(live, false);
       }
 
       writeLayout(measure, node, layout);
@@ -176,7 +176,7 @@ const beginSplitSession = (
       clearLayout(measure);
 
       if (live !== null) {
-        onLiveCollapse(null);
+        onLiveCollapse(null, true);
       }
 
       if (commit && !sameLayout(layout, measure.layout)) {

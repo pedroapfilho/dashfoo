@@ -60,11 +60,11 @@ describe("paneSizing", () => {
     expect(a?.min).toBe("min(300px, calc((100% - 16px - 2rem) * 0.5))");
   });
 
-  test("weights that sum below one are scaled so the row is filled", () => {
+  test("weights below one are scaled so the row stays filled when a pane hits its limit", () => {
     const node = row([leaf("a", { weight: 0.2 }), leaf("b", { weight: 0.3 })]);
     const vars = paneSizing({ collapsedIds: none, gutter: 0, node, tabsetMinSize: 100 });
 
-    expect(vars.map((pane) => pane.grow)).toEqual([0.4, 0.6]);
+    expect(vars.map((pane) => pane.grow)).toEqual([1, 1.5]);
   });
 
   test("a minimum in a relative unit and a maximum pass through as CSS lengths", () => {

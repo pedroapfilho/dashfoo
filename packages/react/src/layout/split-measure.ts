@@ -1,5 +1,5 @@
 import type { DimensionContext, RowNode, SplitLayout, SplitPane, TabsetNode } from "@dashfoo/core";
-import { toPixels, yieldMinimums } from "@dashfoo/core";
+import { resizeSplit, toPixels, yieldMinimums } from "@dashfoo/core";
 import { canCollapseTabset } from "@dashfoo/core/internal";
 
 import { layoutScale } from "../float/float-geometry";
@@ -201,21 +201,27 @@ type SplitterValues = { max: number; min: number; now: number };
 
 /**
  * Where the boundary after pane `boundary` is and how far it can go, as the
- * share of the split its pane takes, out of 100: what a window splitter reports.
+ * share of the split its pane takes, out of 100: what a window splitter
+ * reports. The limits are where Home and End would take it.
  */
 const splitterValues = (measure: SplitMeasure, boundary: number): SplitterValues | null => {
-  const pane = measure.panes[boundary];
-  const total = measure.layout.sizes.reduce((sum, size) => sum + size, 0);
+  const { sizes } = measure.layout;
+  const total = sizes.reduce((sum, size) => sum + size, 0);
 
-  if (!pane || total <= 0) {
+  if (total <= 0) {
     return null;
   }
 
-  const share = (size: number): number => Math.round((Math.min(size, total) / total) * 100);
-  const now = share(measure.layout.sizes[boundary] ?? 0);
-  const min = share(pane.collapsible ? pane.collapsedSize : pane.min);
+  const shareAt = (delta: number): number =>
+    Math.round(
+      ((resizeSplit(measure.panes, sizes, boundary, delta).sizes[boundary] ?? 0) / total) * 100,
+    );
 
-  return { max: Math.max(now, share(pane.max)), min: Math.min(now, min), now };
+  return {
+    max: shareAt(Number.POSITIVE_INFINITY),
+    min: shareAt(Number.NEGATIVE_INFINITY),
+    now: shareAt(0),
+  };
 };
 
 export {

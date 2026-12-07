@@ -128,9 +128,12 @@ const paneSizing = ({
     total: sum(minimums.values()),
   };
 
-  const weightTotal = sum(expanded.map((child) => (child.size ? 0 : child.weight))) ?? 0;
-  // Flex grow factors that sum below one leave part of the row empty.
-  const scale = weightTotal > 0 && weightTotal < 1 ? 1 / weightTotal : 1;
+  const smallest = Math.min(
+    ...expanded.flatMap((child) => (child.size || child.weight <= 0 ? [] : [child.weight])),
+  );
+
+  // Grow factors below one leave part of the row empty, at once when they sum below one and otherwise once a sibling hits a limit.
+  const scale = smallest < 1 ? 1 / smallest : 1;
   const lastFlexible = expanded.findLast((child) => child.size === undefined) ?? expanded.at(-1);
 
   return node.children.map((child) =>

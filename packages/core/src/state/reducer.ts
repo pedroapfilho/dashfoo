@@ -1,7 +1,7 @@
 import { assertNever } from "../lib/assert-never";
 import { canCollapseTabset } from "../model/collapse";
 import { normalize } from "../model/invariants";
-import type { Dashfoo, RowNode } from "../model/schema";
+import type { Dashfoo, RowNode, TabsetNode } from "../model/schema";
 import type { AttributedNode } from "../model/tree";
 import {
   collectTabsetsInRow,
@@ -47,7 +47,11 @@ const parseNodeAttrs = (node: AttributedNode, attrs: MutableNodeAttrs): MutableN
 
 type AdjustSplit = Extract<Action, { type: "adjustSplit" }>;
 
-/** Weights and sizes first, so a child that collapses keeps what it expands back to. */
+/**
+ * Weights and sizes first, so a child that collapses keeps what it expands
+ * back to. Then every expand before any collapse: a collapse is only allowed
+ * while a sibling stays expanded, and that sibling may be one this action opens.
+ */
 const adjustSplit = (row: RowNode, action: AdjustSplit): void => {
   for (const [index, child] of row.children.entries()) {
     const size = action.sizes?.at(index);
@@ -59,13 +63,18 @@ const adjustSplit = (row: RowNode, action: AdjustSplit): void => {
     }
   }
 
-  for (const [index, child] of row.children.entries()) {
-    const collapsed = action.collapsed?.at(index);
+  const named = (collapsed: boolean): Array<TabsetNode> =>
+    row.children.flatMap((child, index) =>
+      child.type === "tabset" && action.collapsed?.at(index) === collapsed ? [child] : [],
+    );
 
-    if (child.type === "tabset" && collapsed === false) {
-      child.collapsed = undefined;
-    } else if (child.type === "tabset" && collapsed === true && canCollapseTabset(row, child)) {
-      child.collapsed = true;
+  for (const tabset of named(false)) {
+    tabset.collapsed = undefined;
+  }
+
+  for (const tabset of named(true)) {
+    if (canCollapseTabset(row, tabset)) {
+      tabset.collapsed = true;
     }
   }
 };

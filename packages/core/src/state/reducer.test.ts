@@ -168,6 +168,28 @@ describe("reducer", () => {
     expect(tabsetById(expanded, "ts2")?.collapsed).toBeUndefined();
   });
 
+  test("adjustSplit can collapse one child while it opens the only other expanded one", () => {
+    const both = ["ts1", "ts2"].reduce(
+      (current, nodeId) =>
+        reducer(current, { attrs: { collapsible: true }, nodeId, type: "updateNodeAttributes" }),
+      baseModel(),
+    );
+
+    const start = reducer(both, { collapsed: true, tabsetId: "ts2", type: "setTabsetCollapsed" });
+
+    const swapped = reducer(start, {
+      collapsed: [true, false],
+      rowId: "root",
+      type: "adjustSplit",
+      weights: [1, 1],
+    });
+
+    expect(["ts1", "ts2"].map((id) => tabsetById(swapped, id)?.collapsed)).toEqual([
+      true,
+      undefined,
+    ]);
+  });
+
   test("adjustSplit does not collapse a child that is not collapsible", () => {
     const next = reducer(baseModel(), {
       collapsed: [true, null],
