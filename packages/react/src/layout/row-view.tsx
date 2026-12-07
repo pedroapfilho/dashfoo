@@ -20,7 +20,7 @@ import { RowSplitter } from "./row-splitter";
 import type { SplitterValues } from "./split-measure";
 import { isCollapsibleChild, measureSplit, splitterValues } from "./split-measure";
 import type { SplitSession } from "./split-session";
-import { beginSplitSession } from "./split-session";
+import { beginSplitSession, RESIZING } from "./split-session";
 import type { TabsetSlot } from "./tabset-slot";
 import { TabsetSlotContext } from "./tabset-slot";
 import { useCollapseToFit } from "./use-collapse-to-fit";
@@ -149,7 +149,7 @@ const useRowSplit = (node: RowNode): RowSplit => {
     if (ended) {
       setLive(value);
     } else {
-      // oxlint-disable-next-line node/no-sync -- React's flushSync, not a blocking Node call
+      // oxlint-disable-next-line node/no-sync -- React's flushSync, not a blocking Node call, and only in the frame a drag crosses a collapse
       flushSync(() => {
         setLive(value);
       });
@@ -175,8 +175,9 @@ const useRowSplit = (node: RowNode): RowSplit => {
       : null;
   };
 
+  // Not mid-resize: the panes hold live sizes that the gesture, not the model, is still moving.
   const describe = (boundary: number): SplitterValues | null =>
-    group
+    group && !group.hasAttribute(RESIZING)
       ? splitterValues(
           measureSplit(group, { collapsedIds, fitIds, gutter, node, tabsetMinSize }),
           boundary,

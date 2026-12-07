@@ -94,6 +94,18 @@ describe("resizeSplit", () => {
     });
   });
 
+  test("no travel opens nothing, even with a threshold of zero", () => {
+    const panes = [
+      pane(),
+      pane({ collapsed: true, collapsedSize: 50, collapsible: true, min: 200 }),
+    ];
+
+    expect(resizeSplit(panes, [950, 50], 0, 0)).toEqual({
+      collapsed: [false, true],
+      sizes: [950, 50],
+    });
+  });
+
   test("an infinite delta takes the boundary as far as the panes allow", () => {
     const { sizes } = resizeSplit(
       [pane(), pane(), pane()],

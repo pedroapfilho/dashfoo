@@ -91,7 +91,8 @@ const resizeSplit = (
   const nearest = growers.at(0) ?? -1;
   const nearestPane = panes[nearest];
 
-  if (!nearestPane) {
+  // No travel is no change, even for a collapsed pane whose threshold is zero.
+  if (!nearestPane || delta === 0) {
     return unchanged;
   }
 

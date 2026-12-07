@@ -212,15 +212,16 @@ const splitterValues = (measure: SplitMeasure, boundary: number): SplitterValues
     return null;
   }
 
+  const share = (layout: ReadonlyArray<number>): number =>
+    Math.round(((layout[boundary] ?? 0) / total) * 100);
+
   const shareAt = (delta: number): number =>
-    Math.round(
-      ((resizeSplit(measure.panes, sizes, boundary, delta).sizes[boundary] ?? 0) / total) * 100,
-    );
+    share(resizeSplit(measure.panes, sizes, boundary, delta).sizes);
 
   return {
     max: shareAt(Number.POSITIVE_INFINITY),
     min: shareAt(Number.NEGATIVE_INFINITY),
-    now: shareAt(0),
+    now: share(sizes),
   };
 };
 

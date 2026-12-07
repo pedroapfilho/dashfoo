@@ -210,6 +210,6 @@ const beginSplitSession = (
   };
 };
 
-export { beginSplitSession };
+export { beginSplitSession, RESIZING };
 
 export type { ResizePreview, SessionOptions, SplitResizeEvent, SplitSession };

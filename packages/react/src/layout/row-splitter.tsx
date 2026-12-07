@@ -42,23 +42,23 @@ const useMeasuredValues = (
 ): {
   handleBlur: () => void;
   handleFocus: () => void;
+  handleSettle: () => void;
   values: SplitterValues | null;
 } => {
   const [values, setValues] = useState<SplitterValues | null>(null);
   const focused = useRef(false);
 
+  // A split that cannot be measured right now keeps what it last reported.
   const measure = (): void => {
     const next = control.describe();
 
-    setValues((current) => (sameValues(current, next) ? current : next));
+    if (next && focused.current) {
+      setValues((current) => (sameValues(current, next) ? current : next));
+    }
   };
 
   // After every commit, because any model change can move the boundary.
-  useLayoutEffect(() => {
-    if (focused.current) {
-      measure();
-    }
-  });
+  useLayoutEffect(measure);
 
   return {
     handleBlur: () => {
@@ -69,6 +69,8 @@ const useMeasuredValues = (
       focused.current = true;
       measure();
     },
+    // A gesture that ends where it started commits nothing, so nothing else would measure again.
+    handleSettle: measure,
     values,
   };
 };
@@ -132,7 +134,9 @@ const RowSplitter = ({
       onDoubleClick={handleDoubleClick}
       onFocus={measured.handleFocus}
       onKeyDown={handleKeyDown}
+      onPointerCancel={measured.handleSettle}
       onPointerDown={handlePointerDown}
+      onPointerUp={measured.handleSettle}
       ref={(element) => {
         registerSplitter(element, control);
       }}

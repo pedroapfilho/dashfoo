@@ -7,7 +7,7 @@ import type { SplitSession } from "./split-session";
 type SplitterControl = {
   /** `null` while its split is not resizable. */
   begin: () => SplitSession | null;
-  /** The splitter's measured position and limits, or `null` before its split has a box. */
+  /** The splitter's measured position and limits, or `null` while its split has no box or is mid-resize. */
   describe: () => SplitterValues | null;
 };
 

@@ -197,8 +197,9 @@ builds alternating on the same machine. The baseline is main, on rrp 4.24.
 
 What that says: the React work is gone and scripting is about half in both
 scenarios. On the light layout that is a 9% lower total. On the heavy one the
-totals are level: most of that time is work both engines share, the browser
-laying out and painting the resized content, and scripting is 5% of it. Style
+totals are level: script, style and layout together are a third of that time
+and layout alone is most of the third, the same job for both engines, while
+scripting is 3 to 5% of the total. Style
 and layout time read 6 to 9% higher than rrp in every run; the cause is not
 identified, and it is smaller than what scripting saves.
 

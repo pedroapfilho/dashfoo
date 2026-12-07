@@ -317,6 +317,18 @@ describe("pointer resizing", () => {
     expect(actions).toEqual([]);
   });
 
+  test("the splitter is measured once a gesture settles, not while it runs", () => {
+    renderLayout(twoPanes({ weight: 3 }, { weight: 1 }));
+
+    fireEvent.pointerDown(splitter(), { button: 0, clientX: 400, pointerId: 1 });
+
+    expect(splitter()).toHaveAttribute("aria-valuenow", "75");
+
+    fireEvent.pointerUp(splitter(), { clientX: 400, pointerId: 1 });
+
+    expect(splitter()).toHaveAttribute("aria-valuenow", "40");
+  });
+
   test("a sized pane is committed in its own unit and the weights stay", () => {
     const { actions } = renderLayout(twoPanes({ size: 400 }));
 
