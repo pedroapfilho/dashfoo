@@ -5,7 +5,13 @@ const MOVES = 240;
 
 /** Small enough that no tab strip crosses its overflow threshold, which would re-render it on either engine. */
 const SWING = 40;
-const RUNS = 5;
+const RUNS = 7;
+
+/** Slows the page's main thread so the cost of a frame shows up in frame time, as on a mid-range laptop. */
+const CPU_THROTTLE = 4;
+
+/** Elements added to every visible tab panel in the heavy scenario, the size of a real table or editor. */
+const HEAVY_NODES = 3000;
 
 type Sample = {
   frameP95: number;
@@ -13,6 +19,7 @@ type Sample = {
   layouts: number;
   reactCommits: number;
   scriptMs: number;
+  styleMs: number;
   styleRecalcs: number;
   taskMs: number;
 };
@@ -118,18 +125,37 @@ const dragOnce = async (page: Page, client: CDPSession): Promise<Sample> => {
     layouts: delta("LayoutCount"),
     reactCommits: probes.commits,
     scriptMs: delta("ScriptDuration") * 1000,
+    styleMs: delta("RecalcStyleDuration") * 1000,
     styleRecalcs: delta("RecalcStyleCount"),
     taskMs: delta("TaskDuration") * 1000,
   };
 };
 
-test("splitter drag cost", async ({ page }) => {
-  await page.addInitScript(installProbes);
+const addHeavyContent = (count: number): void => {
+  for (const panel of document.querySelectorAll('[data-dashfoo="tabcontent"]')) {
+    const filler = document.createElement("div");
+
+    for (let index = 0; index < count; index++) {
+      const cell = document.createElement("span");
+      cell.textContent = `cell ${index} `;
+      filler.append(cell);
+    }
+
+    panel.append(filler);
+  }
+};
+
+const measure = async (page: Page, heavy: boolean): Promise<Record<string, number>> => {
   await page.goto("/");
   await expect(page.getByRole("tab", { name: "Canvas" })).toBeVisible();
 
+  if (heavy) {
+    await page.evaluate(addHeavyContent, HEAVY_NODES);
+  }
+
   const client = await page.context().newCDPSession(page);
   await client.send("Performance.enable");
+  await client.send("Emulation.setCPUThrottlingRate", { rate: CPU_THROTTLE });
 
   await dragOnce(page, client);
 
@@ -142,17 +168,26 @@ test("splitter drag cost", async ({ page }) => {
   const pick = (key: keyof Sample): number =>
     Math.round(median(samples.map((sample) => sample[key])) * 100) / 100;
 
-  const result = {
+  return {
     frameP95Ms: pick("frameP95"),
     layoutMs: pick("layoutMs"),
     layouts: pick("layouts"),
     pointerMoves: MOVES,
     reactCommits: pick("reactCommits"),
     scriptMs: pick("scriptMs"),
+    styleMs: pick("styleMs"),
     styleRecalcs: pick("styleRecalcs"),
     taskMs: pick("taskMs"),
   };
+};
 
-  console.log(`RESIZE_BENCH ${JSON.stringify(result)}`);
-  expect(result.pointerMoves).toBe(MOVES);
+test("splitter drag cost", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.addInitScript(installProbes);
+
+  const light = await measure(page, false);
+  const heavy = await measure(page, true);
+
+  console.log(`RESIZE_BENCH ${JSON.stringify({ heavy, light })}`);
+  expect(light.pointerMoves).toBe(MOVES);
 });

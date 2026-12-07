@@ -61,18 +61,40 @@ const collapsedSizing = (child: LayoutChild): PaneSizing => ({
   min: undefined,
 });
 
-// shortcut: a minimum in a relative unit, or beside a collapsed pane, does not yield; upgrade when a layout needs it
+type Yield = {
+  /** What the expanded panes do not get: the gutters and every collapsed pane's declared size. */
+  reserved: string;
+  /** The pixel minimums of all expanded panes, or `undefined` when one of them is in a relative unit. */
+  total: number | undefined;
+};
+
+// shortcut: no minimum in a row yields when one of them is in a relative unit, and a pane collapsed to its strip is not subtracted; upgrade when a layout needs it
 const minimumCss = (
   child: LayoutChild,
   minimum: number | undefined,
-  total: number | undefined,
-  gutters: number,
+  { reserved, total }: Yield,
 ): string | undefined => {
-  if (minimum === undefined || total === undefined || total <= 0) {
-    return child.min ? toCssLength(child.min) : undefined;
+  if (child.min && child.min.unit !== "px") {
+    return toCssLength(child.min);
   }
 
-  return `min(${minimum}px, calc((100% - ${gutters}px) * ${minimum / total}))`;
+  if (minimum === undefined) {
+    return undefined;
+  }
+
+  return total === undefined || total <= 0
+    ? `${minimum}px`
+    : `min(${minimum}px, calc((100% - ${reserved}) * ${minimum / total}))`;
+};
+
+const sum = (values: Iterable<number | undefined>): number | undefined => {
+  let total: number | undefined = 0;
+
+  for (const value of values) {
+    total = total === undefined || value === undefined ? undefined : total + value;
+  }
+
+  return total;
 };
 
 /**
@@ -95,14 +117,20 @@ const paneSizing = ({
     ]),
   );
 
-  let minimumTotal: number | undefined = 0;
+  const collapsedSizes = node.children.flatMap((child) =>
+    collapsedIds.has(child.id) && child.type === "tabset" && child.collapsedSize
+      ? [toCssLength(child.collapsedSize)]
+      : [],
+  );
 
-  for (const minimum of minimums.values()) {
-    minimumTotal =
-      minimumTotal === undefined || minimum === undefined ? undefined : minimumTotal + minimum;
-  }
+  const yielding: Yield = {
+    reserved: [`${gutter * (node.children.length - 1)}px`, ...collapsedSizes].join(" - "),
+    total: sum(minimums.values()),
+  };
 
-  const gutters = gutter * (node.children.length - 1);
+  const weightTotal = sum(expanded.map((child) => (child.size ? 0 : child.weight))) ?? 0;
+  // Flex grow factors that sum below one leave part of the row empty.
+  const scale = weightTotal > 0 && weightTotal < 1 ? 1 / weightTotal : 1;
   const lastFlexible = expanded.findLast((child) => child.size === undefined) ?? expanded.at(-1);
 
   return node.children.map((child) =>
@@ -111,9 +139,9 @@ const paneSizing = ({
       : {
           basis: child.size ? toCssLength(child.size) : "0px",
           // A split of only sized children still has to fill its row, so the last one takes the slack.
-          grow: child.size === undefined ? child.weight : Number(child === lastFlexible),
+          grow: child.size === undefined ? child.weight * scale : Number(child === lastFlexible),
           max: child.max ? toCssLength(child.max) : undefined,
-          min: minimumCss(child, minimums.get(child.id), minimumTotal, gutters),
+          min: minimumCss(child, minimums.get(child.id), yielding),
         },
   );
 };

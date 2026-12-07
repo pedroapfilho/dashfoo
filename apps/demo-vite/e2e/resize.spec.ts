@@ -109,9 +109,7 @@ test("a drag reports live sizes and leaves no live override behind", async ({ pa
   await expect(page.locator('[data-row-id="root"]')).not.toHaveAttribute("data-dashfoo-resizing");
 
   expect(
-    await pane(page, "sidebar").evaluate((element) =>
-      element.style.getPropertyValue("--dashfoo-pane-live-basis"),
-    ),
+    await pane(page, "sidebar").evaluate((element) => element.style.getPropertyValue("flex-basis")),
   ).toBe("");
   expect(await widthOf(pane(page, "sidebar"))).toBeCloseTo(280, 0);
 });
@@ -132,10 +130,15 @@ test("dragging past the minimum collapses the pane and dragging back expands it"
   await expect(tabsetOf(page, "sidebar")).not.toHaveAttribute("data-collapsed");
 
   await page.mouse.move(from.x - 230, from.y, { steps: 12 });
+  await expect(tabsetOf(page, "sidebar")).toHaveAttribute("data-collapsed", "row");
+
+  const dragged = await widthOf(pane(page, "center"));
+
   await page.mouse.up();
 
   await expect(tabsetOf(page, "sidebar")).toHaveAttribute("data-collapsed", "row");
   expect(await widthOf(pane(page, "sidebar"))).toBeLessThan(80);
+  expect(await widthOf(pane(page, "center"))).toBeCloseTo(dragged, 0);
 });
 
 test("@smoke the keyboard resizes, reaches both limits and toggles collapse", async ({ page }) => {
@@ -155,6 +158,44 @@ test("@smoke the keyboard resizes, reaches both limits and toggles collapse", as
   await page.keyboard.press("Enter");
   await expect(tabsetOf(page, "sidebar")).not.toHaveAttribute("data-collapsed");
   await expect(splitter).toBeFocused();
+});
+
+test("the focused splitter reports the measured share of its pane", async ({ page }) => {
+  const splitter = splitterAfter(page, "sidebar");
+  const row = await widthOf(page.locator('[data-row-id="root"]'));
+
+  await splitter.focus();
+
+  const now = Number(await splitter.getAttribute("aria-valuenow"));
+
+  expect(Math.abs(now - (240 / row) * 100)).toBeLessThan(2);
+
+  await page.keyboard.press("ArrowRight");
+
+  await expect
+    .poll(async () => Number(await splitter.getAttribute("aria-valuenow")))
+    .toBeGreaterThan(now);
+});
+
+test("@smoke pixel minimums yield in a column too short for them", async ({ page }) => {
+  // Below its breakpoint the docking demo stacks its two tabsets, neither collapsible, in one column.
+  await page.setViewportSize({ height: 600, width: 600 });
+  await page.goto("/docking");
+  await expect(page.getByRole("tab", { name: "Canvas" })).toBeVisible();
+  await expect(page.locator('[data-row-id="root"]')).toHaveAttribute("data-orientation", "column");
+
+  await page.locator('[data-dashfoo="layout"]').evaluate((layout) => {
+    layout.style.setProperty("height", "380px");
+    layout.style.setProperty("flex", "none");
+  });
+
+  const column = await heightOf(page.locator('[data-row-id="root"]'));
+  const first = await heightOf(pane(page, "a"));
+  const second = await heightOf(pane(page, "b"));
+
+  expect(column).toBeLessThan(500);
+  expect(first + second).toBeLessThanOrEqual(column);
+  expect(first / second).toBeCloseTo(180 / 320, 1);
 });
 
 test("a double click shares the space of the two panes evenly", async ({ page }) => {
@@ -241,7 +282,7 @@ test("@smoke the splitters are named window splitters and the page has no axe vi
   const splitter = splitterAfter(page, "sidebar");
 
   await expect(splitter).toHaveRole("separator");
-  await expect(splitter).toHaveAccessibleName("Resize");
+  await expect(splitter).toHaveAccessibleName("Resize Explorer");
   await expect(splitter).toHaveAttribute("aria-orientation", "vertical");
   await expect(splitter).toHaveAttribute(
     "aria-controls",

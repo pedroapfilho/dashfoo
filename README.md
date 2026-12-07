@@ -88,8 +88,10 @@ individual panel components.
 ## Fit and limitations
 
 Use dashfoo for editors, terminals, internal tools, and dashboards whose users
-need to arrange their workspace. A simple two-pane split may only need
-[react-resizable-panels](https://github.com/bvaughn/react-resizable-panels).
+need to arrange their workspace. A resizable split with no tabs or docking
+does not need a docking layout; a split library such as
+[react-resizable-panels](https://github.com/bvaughn/react-resizable-panels)
+is the smaller tool.
 A freeform coordinate grid is a different model; consider
 [react-grid-layout](https://github.com/react-grid-layout/react-grid-layout).
 

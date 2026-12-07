@@ -19,6 +19,7 @@ type ResizePreview = "panes" | "splitter";
 
 type SessionOptions = MeasureOptions & {
   dispatch: (action: Action) => void;
+  /** Must have rendered the change by the time it returns, except for `null`, which ends the gesture. */
   onLiveCollapse: (collapsed: ReadonlyMap<string, boolean> | null) => void;
   onResize: ((event: SplitResizeEvent) => void) | undefined;
   preview: ResizePreview;
@@ -34,6 +35,8 @@ type SplitSession = {
   horizontal: boolean;
   /** Moves the boundary by layout pixels toward the end of the split, whichever way it reads. */
   shift: (delta: number) => void;
+  /** Moves the boundary by layout pixels to the right or down on screen. */
+  step: (distance: number) => void;
 };
 
 const SPLITTER_OFFSET = "--dashfoo-splitter-offset";
@@ -65,31 +68,36 @@ const liveCollapse = (
   return changed.size === 0 ? null : changed;
 };
 
-/** One action per gesture: a collapse or expand when the resize crossed one, else the new sizes. */
+/**
+ * One action per gesture, carrying everything it changed: the new sizes and
+ * every collapse or expand it crossed, so the split lands where it was released.
+ */
 const commitLayout = (
   measure: SplitMeasure,
   layout: SplitLayout,
   { dispatch, node }: Pick<SessionOptions, "dispatch" | "node">,
 ): void => {
-  for (const [index, child] of node.children.entries()) {
-    if (layout.collapsed[index] !== measure.layout.collapsed[index]) {
-      dispatch({
-        collapsed: layout.collapsed[index] === true,
-        tabsetId: child.id,
-        type: "setTabsetCollapsed",
-      });
-
-      return;
-    }
-  }
-
   const { sizes, weights } = settleSplit(node, layout, measure.context);
 
-  dispatch(
-    sizes.some((size) => size !== null)
-      ? { rowId: node.id, sizes, type: "adjustSplit", weights }
-      : { rowId: node.id, type: "adjustSplit", weights },
+  const collapsed = layout.collapsed.map((value, index) =>
+    value === measure.layout.collapsed[index] ? null : value,
   );
+
+  const action: Extract<Action, { type: "adjustSplit" }> = {
+    rowId: node.id,
+    type: "adjustSplit",
+    weights,
+  };
+
+  if (sizes.some((size) => size !== null)) {
+    action.sizes = sizes;
+  }
+
+  if (collapsed.some((value) => value !== null)) {
+    action.collapsed = collapsed;
+  }
+
+  dispatch(action);
 };
 
 /**
@@ -120,12 +128,14 @@ const beginSplitSession = (
     }
   };
 
-  const apply = (delta: number): void => {
-    const resized = resizeSplit(measure.panes, measure.layout.sizes, boundary, delta);
+  const apply = (delta: number, panes = measure.panes, snaps = snapping): void => {
+    const resized = resizeSplit(panes, measure.layout.sizes, boundary, delta);
 
-    const next = snapping
-      ? snapSplit(measure.panes, resized, boundary, snap)
-      : { layout: resized, snapped: false };
+    // A press that moved nothing must not snap: a click near a grid line is not a resize.
+    const next =
+      snaps && !sameLayout(resized, measure.layout)
+        ? snapSplit(panes, resized, boundary, snap)
+        : { layout: resized, snapped: false };
 
     if (sameLayout(next.layout, layout)) {
       return;
@@ -141,14 +151,15 @@ const beginSplitSession = (
 
       splitter.style.setProperty(SPLITTER_OFFSET, `${offset}px`);
     } else {
-      writeLayout(measure, node, layout);
-
       const nextLive = liveCollapse(node, measure.layout, layout);
 
+      // Before the write: a pane that sizes itself has to be showing its strip by then.
       if (String([...(nextLive ?? [])]) !== String([...(live ?? [])])) {
         live = nextLive;
         onLiveCollapse(live);
       }
+
+      writeLayout(measure, node, layout);
     }
 
     onResize?.({ boundary, collapsed: layout.collapsed, rowId: node.id, sizes: layout.sizes });
@@ -173,13 +184,29 @@ const beginSplitSession = (
       }
     },
     equalize: () => {
-      const before = measure.layout.sizes[boundary] ?? 0;
-      const after = measure.layout.sizes[boundary + 1] ?? 0;
+      const pair = [boundary, boundary + 1];
+      const [before, after] = pair.map((index) => measure.panes[index]);
 
-      apply((after - before) / 2);
+      if (!before || !after || [before, after].some((pane) => pane.collapsed || pane.locked)) {
+        return;
+      }
+
+      // Only the two panes beside the splitter move: nothing is pushed, collapsed or snapped.
+      const panes = measure.panes.map((pane, index) =>
+        pair.includes(index) ? { ...pane, collapsible: false } : { ...pane, locked: true },
+      );
+
+      const sizeOf = (index: number): number => measure.layout.sizes[index] ?? 0;
+
+      apply((sizeOf(boundary + 1) - sizeOf(boundary)) / 2, panes, false);
     },
     horizontal: node.orientation === "row",
-    shift: apply,
+    shift: (delta) => {
+      apply(delta);
+    },
+    step: (distance) => {
+      apply(distance * measure.direction);
+    },
   };
 };
 

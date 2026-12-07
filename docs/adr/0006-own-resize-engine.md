@@ -62,8 +62,7 @@ style is four custom properties computed from the model and nothing else:
 
 ```css
 [data-dashfoo="pane"] {
-  flex: var(--dashfoo-pane-live-grow, var(--dashfoo-pane-grow)) 1
-    var(--dashfoo-pane-live-basis, var(--dashfoo-pane-basis));
+  flex: var(--dashfoo-pane-grow) 1 var(--dashfoo-pane-basis);
   min-width: var(--dashfoo-pane-min, 0px);
   max-width: var(--dashfoo-pane-max, none);
 }
@@ -75,11 +74,16 @@ tab strip, or `flex: 0 0 <collapsedSize>`. Constraints are `min-width` /
 `max-width` (or the height pair). The browser does the layout, including on
 container resize, with no JavaScript and no `ResizeObserver`.
 
-This is what makes server rendering exact: the HTML carries the sizes, so
-there is no measured correction and no layout shift on hydration.
+This is what makes server rendering work: the HTML carries the sizes, so a
+layout that fits is painted where it stays. Two things are still measured
+after mount, and both only matter in a split too small for its minimums: the
+gutter that the yielding minimums subtract, and which collapsible panes
+collapse to fit.
 
-`groupResizeBehavior` falls out of the unit: a `px` or `rem` size is "preserve
-pixel size", a weight or a `%` size is "preserve relative size".
+`groupResizeBehavior` mostly falls out of the unit: a `px` or `rem` size holds
+its pixels while the split has room, a weight or a `%` size keeps its share.
+Unlike rrp's `preserve-pixel-size`, a sized pane still shrinks toward its
+minimum once the split runs out of room.
 
 ### A resize is one measurement, arithmetic, and one action
 
@@ -96,17 +100,23 @@ The React side (`layout/split-*.ts`) does three things around it:
 1. **On press**, `measureSplit` reads everything once: pane sizes, the font
    sizes and viewport that units resolve against, writing direction, CSS zoom.
 2. **On each animation frame**, it calls `resizeSplit` and writes the result to
-   `--dashfoo-pane-live-grow` / `--dashfoo-pane-live-basis` on the pane
-   elements. No read follows a write. React is not involved.
-3. **On release**, it removes the live properties and dispatches one action:
-   `adjustSplit`, or `setTabsetCollapsed` when the drag crossed a collapse.
-   `settleSplit` converts pixels back into the model's terms: sized nodes keep
-   their unit, weighted nodes keep the scale the row already used.
+   the pane elements' own `flex-grow` and `flex-basis`. No read follows a
+   write. React is not involved, except in the one frame where a drag crosses
+   a collapse, which re-renders that tabset as its strip.
+3. **On release**, it removes those two properties and dispatches one
+   `adjustSplit` carrying everything the gesture changed: the weights, the
+   definite sizes, and every collapse or expand it crossed, so the split lands
+   exactly where it was released. `settleSplit` converts pixels back into the
+   model's terms: sized nodes keep their unit, weighted nodes keep the scale
+   the row already used.
 
-The live properties are separate from the ones React renders so that React
-never has to reconcile them and removing them hands the split back to the
-model in one step. A controlled host that rejects the action gets its old
-layout back for free.
+The live values go on `flex-grow` and `flex-basis` because React renders
+neither: it never has to reconcile them, and removing them hands the split
+back to the model in one step. A controlled host that rejects the action gets
+its old layout back for free. They are deliberately not custom properties.
+Custom properties inherit, so changing one on a pane restyles the pane's whole
+subtree on every frame; the first version of this engine did that and spent
+five times longer in style recalculation than rrp on a content-heavy layout.
 
 The gesture is not an XState machine. ADR 0002 keeps machines for lifecycles
 with real branching (the drag/dock machine). A resize session has two states
@@ -115,13 +125,22 @@ and no guards, the same shape as the float gesture, and is written the same way.
 ### The splitter
 
 `data-dashfoo="splitter"` is the WAI-ARIA window splitter: `role="separator"`,
-focusable, with `aria-orientation`, `aria-controls`, `aria-valuenow/min/max`
-and an accessible name.
+focusable, with `aria-orientation`, `aria-controls`, and a name taken from the
+pane before it ("Resize Files"). `aria-valuenow/min/max` are that pane's share
+of the split. The server renders an estimate from the weights; the splitter
+that has focus, the one assistive technology reads, gets the measured value
+and the reachable limits.
 
-- **Keyboard**: arrows move the boundary 5% of the split, `Home` and `End` take
-  it as far as the panes allow, `Enter` toggles the collapsible pane beside it.
-  Each key press is one committed action, so undo steps match key presses.
-- **Double click** shares the space of the two panes beside it evenly.
+- **Keyboard**: arrows move the boundary 5% of the split. `Home` and `End` take
+  it as far as the panes allow, which collapses a collapsible pane at the
+  limit, as the APG window-splitter pattern and rrp both do. `Enter` collapses
+  or expands the pane before the splitter, the one `aria-controls` names. Each
+  key press is one committed action, so undo steps match key presses.
+- **Double click** shares the space of the two panes beside the splitter
+  evenly. Only those two move: nothing is pushed, collapsed or snapped, and it
+  does nothing beside a collapsed or locked pane. rrp resets to `defaultSize`
+  and VS Code's grid to a preferred size, falling back to distributing evenly;
+  dashfoo has no preferred size beside the live one, so it is the fallback.
 - **Hit area**: a pseudo-element `--dashfoo-splitter-hit` wide, 10px for a
   mouse and 20px under `@media (pointer: coarse)`. It is CSS, so a theme can
   change it and there is no pointer-type sniffing in JavaScript.
@@ -159,24 +178,35 @@ resizable split on any renderer.
 ## Measured
 
 `pnpm --filter demo-vite bench:resize` drags a splitter through 240 pointer
-moves on a production build in Chromium and reads React commits from the
-DevTools hook and timings from the CDP `Performance` domain. Median of three
-runs, each the median of five drags, same machine, alternating builds:
+moves on a production build in Chromium, with the CPU throttled 4x so the cost
+of a frame is visible. It reads React commits from the DevTools hook and
+timings from the CDP `Performance` domain, in two scenarios: the demo as it is
+(light), and with 3,000 extra elements in every tab panel (heavy). Each number
+is the median of three runs, each the median of seven drags, with the two
+builds alternating on the same machine. The baseline is main, on rrp 4.24.
 
-| Per 240-move drag      | rrp 4.24 | own engine |
-| ---------------------- | -------- | ---------- |
-| React commits          | 240      | 0          |
-| Script time            | 65.5 ms  | 34.9 ms    |
-| Layout time            | 30.7 ms  | 30.1 ms    |
-| Layouts                | 239      | 239        |
-| Frame time, p95        | 16.7 ms  | 16.7 ms    |
-| Total main-thread time | 296 ms   | 314 ms     |
+| Per 240-move drag      | Light: rrp | Light: own | Heavy: rrp | Heavy: own |
+| ---------------------- | ---------- | ---------- | ---------- | ---------- |
+| React commits          | 240        | 0          | 240        | 0          |
+| Script time            | 276 ms     | 137 ms     | 345 ms     | 188 ms     |
+| Style recalc time      | 219 ms     | 234 ms     | 267 ms     | 287 ms     |
+| Layout time            | 127 ms     | 138 ms     | 1576 ms    | 1677 ms    |
+| Total main-thread time | 1204 ms    | 1092 ms    | 6312 ms    | 6266 ms    |
+| Frame time, p95        | 16.7 ms    | 16.8 ms    | 16.7 ms    | 16.7 ms    |
 
-What that says: the React work is gone and scripting is about half. Layout
-cost is unchanged, because the browser still has to lay out the panes it
-resizes. Total main-thread time is within run-to-run noise (about ±20 ms), and
-both builds hold 60 Hz on the demo, whose panels are cheap to render. The gap
-grows with what a commit costs in the host app.
+What that says: the React work is gone and scripting is about half in both
+scenarios. On the light layout that is a 9% lower total. On the heavy one the
+browser's own layout of the resized content is three quarters of the cost and
+is the same job for both engines, so the totals are level. Style and layout
+time read 6 to 8% higher than rrp in every run; the cause is not identified,
+and it is smaller than what scripting saves.
+
+The first version of this engine wrote the live sizes as custom properties
+and lost this comparison: 1513 ms of style recalculation on the heavy layout
+against 274 ms for rrp, and a p95 frame of 33 ms. An earlier table in this ADR
+put its higher total down to noise. It was this regression: style time was not
+measured then, which is why the benchmark now reports it and has a heavy
+scenario.
 
 The dependency removed is 249 kB of ESM (69 kB gzip) before tree-shaking. The
 engine that replaces it adds about 3.6 kB gzip across `@dashfoo/react` and
@@ -193,7 +223,7 @@ Resize engine:
 | units (px, %, em, rem, vh, vw)                      | had for `min` / `max`; now also `size`, `collapsedSize`, threshold     |
 | `collapsible`                                       | had                                                                    |
 | `collapsedSize`, `collapsedThreshold`               | added: `collapsedSize`, `collapseThreshold`                            |
-| `groupResizeBehavior`                               | added: follows from the unit of `size`                                 |
+| `groupResizeBehavior`                               | added: follows from the unit of `size`, while the split has room       |
 | panel `disabled`                                    | added: `enableResize: false`                                           |
 | group `disabled`                                    | had: `resizableSplits`, `editable`, `global.enableSplitResize`         |
 | conditional panels                                  | had: the tree is the model                                             |
@@ -201,7 +231,7 @@ Resize engine:
 | `onLayoutChanged` (commit)                          | had: `onModelChange(model, action)`                                    |
 | `role="separator"` + ARIA values                    | added, owned                                                           |
 | keyboard: arrows, Home, End, Enter                  | added                                                                  |
-| double-click reset                                  | added, as "share evenly": a model that is the source has no default    |
+| double-click reset                                  | added, as "share evenly" between the two panes: no preferred size yet  |
 | `resizeTargetMinimumSize` coarse / fine             | added: `--dashfoo-splitter-hit` in CSS                                 |
 | intersecting separators                             | added                                                                  |
 | `resizePreviewMode`                                 | added: `resizePreview`                                                 |
@@ -253,9 +283,13 @@ Workspace layer, where dashfoo already covers most of it:
 - dashfoo now owns the pointer, keyboard and ARIA behaviour of the splitter and
   has to keep it correct. It is covered by unit tests on the math, component
   tests on the gestures, and Playwright on three browsers.
-- A minimum in a relative unit, or one beside a collapsed pane, does not yield
-  when the split is too small for it. Pixel minimums do. Marked as a shortcut
-  in `layout/pane-style.ts`.
+- Pixel minimums yield in proportion when a split is too small for them. One
+  minimum in a relative unit turns the yield off for its whole row (each pane
+  then keeps its own minimum and the row clips), and a pane collapsed to its
+  tab strip, rather than to a declared `collapsedSize`, is not subtracted from
+  the space that yields. Proportional yield across units needs a division of
+  lengths CSS does not have everywhere yet. Marked as a shortcut in
+  `layout/pane-style.ts`.
 
 ## Alternatives considered
 

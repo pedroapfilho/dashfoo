@@ -36,8 +36,8 @@ const AGAINST: Array<{ content: ReactNode; key: string }> = [
   {
     content: (
       <>
-        A simple two-pane resizable split is all you need. Use{" "}
-        <LibLink href={RRP_URL}>react-resizable-panels</LibLink>.
+        A resizable split with no tabs or docking is all you need. A split library such as{" "}
+        <LibLink href={RRP_URL}>react-resizable-panels</LibLink> is the smaller tool.
       </>
     ),
     key: "split",

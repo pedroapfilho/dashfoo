@@ -39,6 +39,34 @@ describe("paneSizing", () => {
     expect(b?.min).toBe(`min(300px, calc((100% - 16px) * ${300 / 700}))`);
   });
 
+  test("a relative minimum beside it stops the yield but keeps a pixel minimum", () => {
+    const nested = row([leaf("x"), leaf("y")], { orientation: "column" });
+    const node = row([leaf("a", { min: "20%" }), leaf("b"), nested]);
+    const [a, b, c] = paneSizing({ collapsedIds: none, gutter: 8, node, tabsetMinSize: 300 });
+
+    expect([a?.min, b?.min, c?.min]).toEqual(["20%", "300px", "300px"]);
+  });
+
+  test("a collapsed pane's declared size is taken out of the space that yields", () => {
+    const node = row([leaf("a"), leaf("b"), leaf("c", { collapsedSize: "2rem" })]);
+
+    const [a] = paneSizing({
+      collapsedIds: new Set(["c"]),
+      gutter: 8,
+      node,
+      tabsetMinSize: 300,
+    });
+
+    expect(a?.min).toBe("min(300px, calc((100% - 16px - 2rem) * 0.5))");
+  });
+
+  test("weights that sum below one are scaled so the row is filled", () => {
+    const node = row([leaf("a", { weight: 0.2 }), leaf("b", { weight: 0.3 })]);
+    const vars = paneSizing({ collapsedIds: none, gutter: 0, node, tabsetMinSize: 100 });
+
+    expect(vars.map((pane) => pane.grow)).toEqual([0.4, 0.6]);
+  });
+
   test("a minimum in a relative unit and a maximum pass through as CSS lengths", () => {
     const node = row([leaf("a", { max: "60%", min: "20%" }), leaf("b")]);
     const [a] = paneSizing({ collapsedIds: none, gutter: 8, node, tabsetMinSize: 300 });

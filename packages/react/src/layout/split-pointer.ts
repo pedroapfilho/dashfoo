@@ -1,10 +1,15 @@
 import { cssPixels } from "../lib/css-pixels";
 import { closestPart, PART, partsIn } from "../lib/parts";
 
+import type { SplitterValues } from "./split-measure";
 import type { SplitSession } from "./split-session";
 
-/** What a splitter can start: `null` while its split is not resizable. */
-type SplitterControl = { begin: () => SplitSession | null };
+type SplitterControl = {
+  /** `null` while its split is not resizable. */
+  begin: () => SplitSession | null;
+  /** The splitter's measured position and limits, or `null` before its split has a box. */
+  describe: () => SplitterValues | null;
+};
 
 /** Splitters reach each other through their elements, so one press can move two splits. */
 const controls = new WeakMap<Element, SplitterControl>();
@@ -159,8 +164,10 @@ const TRAVEL_BY_KEY = new Map([
 const stepSplit = (splitter: HTMLElement, key: string, extent: number): boolean => {
   const arrow = TRAVEL_BY_KEY.get(key);
   const far = key === "Home" || key === "End";
+  // A splitter between side-by-side panes is itself vertical.
+  const horizontal = splitter.getAttribute("aria-orientation") === "vertical";
 
-  if (!arrow && !far) {
+  if (!far && arrow?.horizontal !== horizontal) {
     return false;
   }
 
@@ -170,10 +177,10 @@ const stepSplit = (splitter: HTMLElement, key: string, extent: number): boolean 
     return false;
   }
 
-  if (far) {
+  if (arrow) {
+    session.step(arrow.sign * Math.max(KEYBOARD_STEP_MINIMUM, extent * KEYBOARD_STEP));
+  } else {
     session.shift(key === "Home" ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY);
-  } else if (arrow && arrow.horizontal === session.horizontal) {
-    session.drag(arrow.sign * Math.max(KEYBOARD_STEP_MINIMUM, extent * KEYBOARD_STEP));
   }
 
   session.end(true);

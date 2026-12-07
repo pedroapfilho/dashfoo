@@ -137,6 +137,48 @@ describe("reducer", () => {
     ]);
   });
 
+  test("adjustSplit collapses and expands the children it names in the same step", () => {
+    const collapsible = reducer(baseModel(), {
+      attrs: { collapsible: true },
+      nodeId: "ts2",
+      type: "updateNodeAttributes",
+    });
+
+    const collapsed = reducer(collapsible, {
+      collapsed: [null, true],
+      rowId: "root",
+      type: "adjustSplit",
+      weights: [3, 1],
+    });
+
+    expect(
+      collapsed.layout.children.map((c) => [c.weight, tabsetById(collapsed, c.id)?.collapsed]),
+    ).toEqual([
+      [3, undefined],
+      [1, true],
+    ]);
+
+    const expanded = reducer(collapsed, {
+      collapsed: [null, false],
+      rowId: "root",
+      type: "adjustSplit",
+      weights: [1, 1],
+    });
+
+    expect(tabsetById(expanded, "ts2")?.collapsed).toBeUndefined();
+  });
+
+  test("adjustSplit does not collapse a child that is not collapsible", () => {
+    const next = reducer(baseModel(), {
+      collapsed: [true, null],
+      rowId: "root",
+      type: "adjustSplit",
+      weights: [1, 1],
+    });
+
+    expect(tabsetById(next, "ts1")?.collapsed).toBeUndefined();
+  });
+
   test("adjustSplit ignores extra weights past the row's child count", () => {
     const next = reducer(baseModel(), {
       rowId: "root",

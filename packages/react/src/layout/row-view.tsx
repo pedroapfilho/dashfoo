@@ -5,6 +5,7 @@ import { collectTabsetsInRow } from "@dashfoo/core";
 import { resolveSnapGrid } from "@dashfoo/core/internal";
 import type { ReactNode } from "react";
 import { Fragment, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { useTabsetDroppable } from "../drag/drag-hooks";
 import { resizePanelId } from "../lib/dom-ids";
@@ -16,7 +17,8 @@ import { useLayout } from "./layout-store";
 import type { PaneSizing } from "./pane-style";
 import { descendantMinSize, paneSizing } from "./pane-style";
 import { RowSplitter } from "./row-splitter";
-import { isCollapsibleChild } from "./split-measure";
+import type { SplitterValues } from "./split-measure";
+import { isCollapsibleChild, measureSplit, splitterValues } from "./split-measure";
 import type { SplitSession } from "./split-session";
 import { beginSplitSession } from "./split-session";
 import type { TabsetSlot } from "./tabset-slot";
@@ -89,9 +91,14 @@ const shareOf = (
 ): number =>
   child && weightTotal > 0 && !collapsedIds.has(child.id) ? (child.weight / weightTotal) * 100 : 0;
 
+/** What a splitter is labelled with: the tabset's own name, or its selected tab's. */
+const paneName = (child: LayoutChild | undefined): string | undefined =>
+  child?.type === "tabset" ? (child.name ?? child.children[child.selected]?.name) : undefined;
+
 type RowSplit = {
   begin: (boundary: number) => SplitSession | null;
   collapsedIds: ReadonlySet<string>;
+  describe: (boundary: number) => SplitterValues | null;
   elementRef: (element: HTMLDivElement | null) => void;
   fitIds: ReadonlySet<string>;
   resizable: boolean;
@@ -137,6 +144,18 @@ const useRowSplit = (node: RowNode): RowSplit => {
 
   const elementRef = useMemo(() => mergeRefs<HTMLDivElement>(gutterRef, setGroup), [gutterRef]);
 
+  // A collapse crossed mid-drag is rendered at once, so the pane shows its strip in the frame it takes the strip's size.
+  const showLive = (value: ReadonlyMap<string, boolean> | null): void => {
+    if (value === null) {
+      setLive(null);
+    } else {
+      // oxlint-disable-next-line node/no-sync -- React's flushSync, not a blocking Node call
+      flushSync(() => {
+        setLive(value);
+      });
+    }
+  };
+
   const begin = (boundary: number): SplitSession | null => {
     const splitter = group ? childParts(group, PART.splitter)[boundary] : undefined;
 
@@ -147,7 +166,7 @@ const useRowSplit = (node: RowNode): RowSplit => {
           fitIds,
           gutter,
           node,
-          onLiveCollapse: setLive,
+          onLiveCollapse: showLive,
           onResize,
           preview,
           snap,
@@ -156,9 +175,18 @@ const useRowSplit = (node: RowNode): RowSplit => {
       : null;
   };
 
+  const describe = (boundary: number): SplitterValues | null =>
+    group
+      ? splitterValues(
+          measureSplit(group, { collapsedIds, fitIds, gutter, node, tabsetMinSize }),
+          boundary,
+        )
+      : null;
+
   return {
     begin,
     collapsedIds,
+    describe,
     elementRef,
     fitIds,
     resizable,
@@ -169,7 +197,8 @@ const useRowSplit = (node: RowNode): RowSplit => {
 const RowGroup = ({ isRoot = false, node, renderTabset }: RowGroupProps): ReactNode => {
   const dispatch = useLayout((state) => state.dispatch);
   const documentId = useLayout((state) => state.documentId);
-  const { begin, collapsedIds, elementRef, fitIds, resizable, sizing } = useRowSplit(node);
+  const split = useRowSplit(node);
+  const { begin, collapsedIds, describe, elementRef, fitIds, resizable, sizing } = split;
   const alone = isRoot && node.children.length === 1;
 
   const weightTotal = node.children.reduce(
@@ -177,13 +206,11 @@ const RowGroup = ({ isRoot = false, node, renderTabset }: RowGroupProps): ReactN
     0,
   );
 
-  const canToggle = (child: LayoutChild | undefined): child is TabsetNode =>
-    child !== undefined && isCollapsibleChild(node, child) && !fitIds.has(child.id);
-
+  /** Enter acts on the pane the splitter controls, the one before it, as the window-splitter pattern has it. */
   const toggleCollapse = (boundary: number): void => {
-    const target = [node.children[boundary], node.children[boundary + 1]].find(canToggle);
+    const target = node.children[boundary];
 
-    if (target) {
+    if (target && isCollapsibleChild(node, target) && !fitIds.has(target.id)) {
       dispatch({
         collapsed: target.collapsed !== true,
         tabsetId: target.id,
@@ -203,9 +230,10 @@ const RowGroup = ({ isRoot = false, node, renderTabset }: RowGroupProps): ReactN
         <Fragment key={child.id}>
           {index > 0 ? (
             <RowSplitter
-              control={{ begin: () => begin(index - 1) }}
+              control={{ begin: () => begin(index - 1), describe: () => describe(index - 1) }}
               controls={resizePanelId(documentId, node.children[index - 1]?.id ?? "")}
               disabled={!resizable || boundaryLocked(node, index)}
+              label={paneName(node.children[index - 1])}
               onToggleCollapse={() => {
                 toggleCollapse(index - 1);
               }}

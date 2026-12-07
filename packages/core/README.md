@@ -119,7 +119,7 @@ untrusted payloads against `actionSchema` before dispatch.
 | `renameTab`              | Change a tab's `name`                                                   |
 | `deleteTab`              | Remove a tab                                                            |
 | `deleteTabset`           | Remove a whole tabset                                                   |
-| `adjustSplit`            | Set the `weights`, and optionally definite `sizes`, of a row's children |
+| `adjustSplit`            | Set a row's children: `weights`, and optionally `sizes` and `collapsed` |
 | `floatTab`               | Float a tab out into a new floating panel                               |
 | `floatTabset`            | Float a whole tabset (with its tabs) into a new floating panel          |
 | `dockFloat`              | Dock a float back as its own panel (or `center`-merge its tabs)         |

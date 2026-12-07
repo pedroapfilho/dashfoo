@@ -9,6 +9,7 @@ import type { SplitLayout, SplitPane } from "./split";
 type SplitCommit = { sizes: Array<Dimension | null>; weights: Array<number> };
 
 const WEIGHT_PRECISION = 1e4;
+const SNAP_EPSILON = 0.01;
 
 /**
  * Measured pixels back into the model's terms. A child with a definite `size`
@@ -47,7 +48,7 @@ const settleSplit = (row: RowNode, layout: SplitLayout, context: DimensionContex
 
 type SnappedLayout = { layout: SplitLayout; snapped: boolean };
 
-/** The snap grid works in shares of 100, so pixels go through it and come back; a snap that breaks a constraint is dropped. */
+/** The snap grid works in shares of 100, so pixels go through it and come back; a snap that breaks a constraint or moves a locked pane is dropped. */
 const snapSplit = (
   panes: ReadonlyArray<SplitPane>,
   layout: SplitLayout,
@@ -75,7 +76,9 @@ const snapSplit = (
   const allowed = sizes.every((size, index) => {
     const pane = panes[index];
 
-    return pane !== undefined && size >= pane.min && size <= pane.max;
+    const moved = Math.abs(size - (layout.sizes[index] ?? 0)) > SNAP_EPSILON;
+
+    return pane !== undefined && size >= pane.min && size <= pane.max && !(pane.locked && moved);
   });
 
   return allowed ? { layout: { ...layout, sizes }, snapped: true } : { layout, snapped: false };

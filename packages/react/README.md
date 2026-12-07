@@ -251,7 +251,7 @@ row([
 | `weight`            | row, tabset | Share of the space left after sized siblings. Default `1`.                                                     |
 | `size`              | row, tabset | A definite length the node keeps when its split resizes. A `%` is a share of the split.                        |
 | `min` / `max`       | row, tabset | Constraints. A tabset with no `min` uses `global.tabSetMinSize`, or `320px` when that is omitted.              |
-| `collapsible`       | tabset      | May collapse: by its button, by `Enter` on its splitter, or by dragging past `min`.                            |
+| `collapsible`       | tabset      | May collapse: by its button, by `Enter` on the splitter after it, or by dragging past `min`.                   |
 | `collapsedSize`     | tabset      | Its size while collapsed. Without one it shrinks to its tab strip.                                             |
 | `collapseThreshold` | tabset      | How far past `min` a drag goes before it collapses. Default: half way to the collapsed size.                   |
 | `enableResize`      | row, tabset | `false` locks the node: no splitter resizes it, and a splitter with only locked nodes on one side is disabled. |
@@ -265,20 +265,24 @@ overflow.
 The split is laid out by CSS from those attributes, so the sizes are already in
 the server-rendered HTML and nothing shifts on hydration. Dragging a splitter
 writes to the panes directly, once per animation frame, with no React render;
-the model changes once, on release, as one `adjustSplit` (or one
-`setTabsetCollapsed` when the drag crossed a collapse), which is also one undo
-step.
+the model changes once, on release, as one `adjustSplit` carrying the new
+weights, the definite sizes and every collapse or expand the drag crossed,
+which is also one undo step. The split lands exactly where it was released.
 
-Splitters are WAI-ARIA window splitters (`role="separator"`, focusable):
+Splitters are WAI-ARIA window splitters (`role="separator"`, focusable). Each
+is named after the pane before it ("Resize Files") and reports that pane's
+share of the split in `aria-valuenow`, with the reachable limits in
+`aria-valuemin` / `aria-valuemax`. The server renders an estimate from the
+weights; the focused splitter carries the measured values.
 
-| Input                         | Effect                                                                                  |
-| ----------------------------- | --------------------------------------------------------------------------------------- |
-| Drag                          | Resizes, pushing through panes at their limits. The model changes on release.           |
-| Drag where two splitters meet | Resizes both splits.                                                                    |
-| Double click                  | Shares the space of the two panes beside it evenly.                                     |
-| Arrow keys                    | Move the boundary 5% of the split per press (left/right or up/down, by orientation).    |
-| `Home` / `End`                | Take the boundary as far as the panes allow. A collapsible pane collapses at the limit. |
-| `Enter`                       | Collapses or expands the collapsible pane beside the splitter.                          |
+| Input                         | Effect                                                                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Drag                          | Resizes, pushing through panes at their limits. The model changes on release.                                                   |
+| Drag where two splitters meet | Resizes both splits.                                                                                                            |
+| Double click                  | Shares the space of the two panes beside it evenly. Only those two move, and it does nothing beside a collapsed or locked pane. |
+| Arrow keys                    | Move the boundary 5% of the split per press (left/right or up/down, by orientation).                                            |
+| `Home` / `End`                | Take the boundary as far as the panes allow. A collapsible pane collapses at the limit.                                         |
+| `Enter`                       | Collapses or expands the pane before the splitter, the one `aria-controls` names, when it is collapsible.                       |
 
 Horizontal splits follow the writing direction, so right-to-left layouts resize
 the way they read.
@@ -292,7 +296,7 @@ Two props shape the gesture:
 
 `onModelChange` is the committed counterpart of `onResize`. Imperatively,
 `ref.current.resize(nodeId, "30%")` gives a node a definite size, and
-`dispatch({ type: "adjustSplit", rowId, weights, sizes? })` sets a whole split.
+`dispatch({ type: "adjustSplit", rowId, weights, sizes?, collapsed? })` sets a whole split.
 
 The splitter's hit area is `--dashfoo-splitter-hit` wide and centred on it:
 `10px` by default and `20px` under `@media (pointer: coarse)`. Set the variable

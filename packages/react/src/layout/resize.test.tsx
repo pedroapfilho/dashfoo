@@ -179,16 +179,37 @@ describe("keyboard resizing", () => {
     ]);
   });
 
-  test("Enter collapses and expands the collapsible pane beside it", () => {
-    const { actions } = renderLayout(twoPanes({}, { collapsible: true }));
+  test("Enter collapses and expands the pane the splitter controls", () => {
+    const { actions } = renderLayout(twoPanes({ collapsible: true }));
 
     fireEvent.keyDown(splitter(), { key: "Enter" });
     fireEvent.keyDown(splitter(), { key: "Enter" });
 
     expect(actions).toEqual([
-      { collapsed: true, tabsetId: "b", type: "setTabsetCollapsed" },
-      { collapsed: false, tabsetId: "b", type: "setTabsetCollapsed" },
+      { collapsed: true, tabsetId: "a", type: "setTabsetCollapsed" },
+      { collapsed: false, tabsetId: "a", type: "setTabsetCollapsed" },
     ]);
+  });
+
+  test("Enter leaves the pane after the splitter alone", () => {
+    const { actions } = renderLayout(twoPanes({}, { collapsible: true }));
+
+    fireEvent.keyDown(splitter(), { key: "Enter" });
+
+    expect(actions).toEqual([]);
+  });
+
+  test("the focused splitter reports its measured position and limits", () => {
+    renderLayout(twoPanes({ max: 800, min: 100, size: 400 }));
+
+    expect(splitter()).toHaveAttribute("aria-valuenow", "50");
+
+    fireEvent.focus(splitter());
+
+    expect(splitter()).toHaveAttribute("aria-valuenow", "40");
+    expect(splitter()).toHaveAttribute("aria-valuemin", "10");
+    expect(splitter()).toHaveAttribute("aria-valuemax", "80");
+    expect(splitter()).toHaveAccessibleName("Resize A");
   });
 
   test("a locked layout ignores the keys", () => {
@@ -213,11 +234,11 @@ describe("pointer resizing", () => {
     fireEvent.pointerUp(splitter(), { clientX: 550, pointerId: 1 });
 
     expect(actions).toEqual([{ rowId: "root", type: "adjustSplit", weights: [1.1, 0.9] }]);
-    expect(pane("a").style.getPropertyValue("--dashfoo-pane-live-grow")).toBe("");
+    expect(pane("a").style.getPropertyValue("flex-grow")).toBe("");
     expect(pane("a").style.getPropertyValue("--dashfoo-pane-grow")).toBe("1.1");
   });
 
-  test("the live sizes sit on their own properties while the drag lasts", async () => {
+  test("the live sizes sit on the panes' own flex while the drag lasts", async () => {
     const resizes: Array<SplitResizeEvent> = [];
 
     const { actions } = renderLayout(twoPanes(), {
@@ -229,8 +250,8 @@ describe("pointer resizing", () => {
     drag(400, 450, false);
     await nextFrame();
 
-    expect(pane("a").style.getPropertyValue("--dashfoo-pane-live-grow")).toBe("450");
-    expect(pane("b").style.getPropertyValue("--dashfoo-pane-live-grow")).toBe("550");
+    expect(pane("a").style.getPropertyValue("flex-grow")).toBe("450");
+    expect(pane("b").style.getPropertyValue("flex-grow")).toBe("550");
     expect(actions).toEqual([]);
 
     fireEvent.pointerUp(splitter(), { clientX: 450, pointerId: 1 });
@@ -251,7 +272,7 @@ describe("pointer resizing", () => {
     fireEvent.pointerCancel(splitter(), { pointerId: 1 });
 
     expect(actions).toEqual([]);
-    expect(pane("a").style.getPropertyValue("--dashfoo-pane-live-grow")).toBe("");
+    expect(pane("a").style.getPropertyValue("flex-grow")).toBe("");
   });
 
   test("a press without a move commits nothing", () => {
@@ -282,7 +303,58 @@ describe("pointer resizing", () => {
 
     drag(400, 950);
 
-    expect(actions).toEqual([{ collapsed: true, tabsetId: "b", type: "setTabsetCollapsed" }]);
+    expect(actions).toEqual([
+      { collapsed: [null, true], rowId: "root", type: "adjustSplit", weights: [1, 1] },
+    ]);
+  });
+
+  test("a drag that collapses a pane keeps the sizes it was released at", () => {
+    widths.set("a", 300).set("b", 300).set("c", 400);
+
+    const { actions } = renderLayout(
+      model(
+        row([leaf("a"), leaf("b", { collapsible: true, min: 200 }), leaf("c")], { id: "root" }),
+      ),
+    );
+
+    const [first] = screen.getAllByRole("separator");
+
+    assert(first, "the first splitter is not rendered");
+    fireEvent.pointerDown(first, { button: 0, clientX: 300, pointerId: 1 });
+    fireEvent.pointerMove(first, { clientX: 650, pointerId: 1 });
+    fireEvent.pointerUp(first, { clientX: 650, pointerId: 1 });
+
+    expect(actions).toEqual([
+      {
+        collapsed: [null, true, null],
+        rowId: "root",
+        type: "adjustSplit",
+        weights: [1.3, 1, 0.7],
+      },
+    ]);
+  });
+
+  test("a double click moves only the two panes beside the splitter", () => {
+    widths.set("a", 200).set("b", 300).set("c", 500);
+
+    const { actions } = renderLayout(
+      model(row([leaf("a"), leaf("b", { min: 280 }), leaf("c")], { id: "root" })),
+    );
+
+    const [first] = screen.getAllByRole("separator");
+
+    assert(first, "the first splitter is not rendered");
+    fireEvent.doubleClick(first);
+
+    expect(actions).toEqual([{ rowId: "root", type: "adjustSplit", weights: [0.66, 0.84, 1.5] }]);
+  });
+
+  test("a double click beside a collapsed pane does nothing", () => {
+    const { actions } = renderLayout(twoPanes({}, { collapsed: true, collapsible: true }));
+
+    fireEvent.doubleClick(splitter());
+
+    expect(actions).toEqual([]);
   });
 
   test("the splitter preview moves only the splitter until release", async () => {
@@ -292,7 +364,7 @@ describe("pointer resizing", () => {
     await nextFrame();
 
     expect(splitter().style.getPropertyValue("--dashfoo-splitter-offset")).toBe("80px");
-    expect(pane("a").style.getPropertyValue("--dashfoo-pane-live-grow")).toBe("");
+    expect(pane("a").style.getPropertyValue("flex-grow")).toBe("");
 
     fireEvent.pointerUp(splitter(), { clientX: 480, pointerId: 1 });
 

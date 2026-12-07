@@ -63,20 +63,17 @@
     flex-direction: column;
   }
 
-  /* The model sizes a pane through the first pair of properties; a resize in
-     progress overrides them through the live pair, and removing those hands
-     the pane back to the model. */
+  /* The model sizes a pane through these properties; a resize in progress
+     overrides `flex-grow` and `flex-basis` on the element itself, and removing
+     those hands the pane back to the model. */
   [data-dashfoo="pane"] {
     /* Custom properties inherit, and a pane can sit inside another pane: each
        starts from nothing, so only its own inline values count. */
-    --dashfoo-pane-live-basis: initial;
-    --dashfoo-pane-live-grow: initial;
     --dashfoo-pane-max: initial;
     --dashfoo-pane-min: initial;
 
     display: flex;
-    flex: var(--dashfoo-pane-live-grow, var(--dashfoo-pane-grow, 1)) 1
-      var(--dashfoo-pane-live-basis, var(--dashfoo-pane-basis, 0px));
+    flex: var(--dashfoo-pane-grow, 1) 1 var(--dashfoo-pane-basis, 0px);
     min-height: 0;
     min-width: 0;
   }

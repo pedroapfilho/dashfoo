@@ -1,7 +1,7 @@
 import { assertNever } from "../lib/assert-never";
 import { canCollapseTabset } from "../model/collapse";
 import { normalize } from "../model/invariants";
-import type { Dashfoo } from "../model/schema";
+import type { Dashfoo, RowNode } from "../model/schema";
 import type { AttributedNode } from "../model/tree";
 import {
   collectTabsetsInRow,
@@ -45,6 +45,31 @@ const parseNodeAttrs = (node: AttributedNode, attrs: MutableNodeAttrs): MutableN
   }
 };
 
+type AdjustSplit = Extract<Action, { type: "adjustSplit" }>;
+
+/** Weights and sizes first, so a child that collapses keeps what it expands back to. */
+const adjustSplit = (row: RowNode, action: AdjustSplit): void => {
+  for (const [index, child] of row.children.entries()) {
+    const size = action.sizes?.at(index);
+
+    child.weight = action.weights.at(index) ?? child.weight;
+
+    if (size) {
+      child.size = size;
+    }
+  }
+
+  for (const [index, child] of row.children.entries()) {
+    const collapsed = action.collapsed?.at(index);
+
+    if (child.type === "tabset" && collapsed === false) {
+      child.collapsed = undefined;
+    } else if (child.type === "tabset" && collapsed === true && canCollapseTabset(row, child)) {
+      child.collapsed = true;
+    }
+  }
+};
+
 const applyAction = (draft: Dashfoo, action: Action): void => {
   switch (action.type) {
     case "addNode":
@@ -62,22 +87,8 @@ const applyAction = (draft: Dashfoo, action: Action): void => {
     case "adjustSplit": {
       const row = findRow(draft, action.rowId);
 
-      if (!row) {
-        return;
-      }
-
-      for (const [index, child] of row.children.entries()) {
-        const weight = action.weights.at(index);
-
-        if (weight !== undefined) {
-          child.weight = weight;
-        }
-
-        const size = action.sizes?.at(index);
-
-        if (size) {
-          child.size = size;
-        }
+      if (row) {
+        adjustSplit(row, action);
       }
 
       return;

@@ -162,13 +162,10 @@ const measureSplit = (
   };
 };
 
-const LIVE_GROW = "--dashfoo-pane-live-grow";
-const LIVE_BASIS = "--dashfoo-pane-live-basis";
-
 /**
- * Sizes go on their own custom properties, over the ones React renders from
- * the model: React never sees them, so a drag commits nothing, and removing
- * them hands the split straight back to the model.
+ * Live sizes go on the pane's own `flex-grow` and `flex-basis`, which React
+ * never renders, so removing them hands the split back to the model. Not
+ * custom properties: those inherit, and one change restyles the whole subtree.
  */
 const writeLayout = (measure: SplitMeasure, node: RowNode, layout: SplitLayout): void => {
   for (const [index, element] of measure.elements.entries()) {
@@ -177,26 +174,58 @@ const writeLayout = (measure: SplitMeasure, node: RowNode, layout: SplitLayout):
 
     // Collapsed before the gesture and again now: the model already sizes it.
     if (collapsed && measure.layout.collapsed[index] === true) {
-      element.style.removeProperty(LIVE_GROW);
-      element.style.removeProperty(LIVE_BASIS);
+      element.style.removeProperty("flex-grow");
+      element.style.removeProperty("flex-basis");
 
       continue;
     }
 
-    const fixed = collapsed || node.children[index]?.size !== undefined;
+    const child = node.children[index];
+    const fixed = collapsed || child?.size !== undefined;
+    // A pane collapsing to its strip sizes itself: the strip turns when it collapses, so its thickness is only an estimate until then.
+    const ownSize = collapsed && !(child?.type === "tabset" && child.collapsedSize);
 
-    element.style.setProperty(LIVE_GROW, fixed ? "0" : String(size));
-    element.style.setProperty(LIVE_BASIS, fixed ? `${size}px` : "0px");
+    element.style.setProperty("flex-grow", fixed ? "0" : String(size));
+    element.style.setProperty("flex-basis", ownSize ? "auto" : `${fixed ? size : 0}px`);
   }
 };
 
 const clearLayout = (measure: SplitMeasure): void => {
   for (const element of measure.elements) {
-    element.style.removeProperty(LIVE_GROW);
-    element.style.removeProperty(LIVE_BASIS);
+    element.style.removeProperty("flex-grow");
+    element.style.removeProperty("flex-basis");
   }
 };
 
-export { clearLayout, isCollapsibleChild, measureHeader, measureSplit, spaceForPanes, writeLayout };
+type SplitterValues = { max: number; min: number; now: number };
 
-export type { MeasureOptions, SplitMeasure };
+/**
+ * Where the boundary after pane `boundary` is and how far it can go, as the
+ * share of the split its pane takes, out of 100: what a window splitter reports.
+ */
+const splitterValues = (measure: SplitMeasure, boundary: number): SplitterValues | null => {
+  const pane = measure.panes[boundary];
+  const total = measure.layout.sizes.reduce((sum, size) => sum + size, 0);
+
+  if (!pane || total <= 0) {
+    return null;
+  }
+
+  const share = (size: number): number => Math.round((Math.min(size, total) / total) * 100);
+  const now = share(measure.layout.sizes[boundary] ?? 0);
+  const min = share(pane.collapsible ? pane.collapsedSize : pane.min);
+
+  return { max: Math.max(now, share(pane.max)), min: Math.min(now, min), now };
+};
+
+export {
+  clearLayout,
+  isCollapsibleChild,
+  measureHeader,
+  measureSplit,
+  spaceForPanes,
+  splitterValues,
+  writeLayout,
+};
+
+export type { MeasureOptions, SplitMeasure, SplitterValues };

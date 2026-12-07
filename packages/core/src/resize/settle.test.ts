@@ -97,6 +97,13 @@ describe("snapSplit", () => {
     expect(snapSplit(panes, layout, 0, grid)).toEqual({ layout, snapped: false });
   });
 
+  test("drops a snap that would move a locked pane", () => {
+    const locked = [{ ...pane(), locked: true }, pane()];
+    const layout = { collapsed: [false, false], sizes: [480, 520] };
+
+    expect(snapSplit(locked, layout, 0, grid).snapped).toBe(false);
+  });
+
   test("drops a snap that would break a constraint", () => {
     const capped = [pane(490), pane()];
     const layout = { collapsed: [false, false], sizes: [480, 520] };
