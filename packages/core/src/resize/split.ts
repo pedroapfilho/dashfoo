@@ -31,6 +31,45 @@ const outwardFrom = (boundary: number, count: number): [Array<number>, Array<num
   return [before, after];
 };
 
+/** How much a pane can still grow; a collapsed one only when it is the pane being opened. */
+const roomOf = (pane: SplitPane | undefined, size: number, opening: boolean): number =>
+  !pane || pane.locked || (pane.collapsed && !opening) ? 0 : Math.max(0, pane.max - size);
+
+/** How far the boundary is asked to go: opening a collapsed pane takes it at least to its minimum, or nowhere. */
+const travelOf = (nearest: SplitPane, size: number, delta: number): number => {
+  const wanted = Math.abs(delta);
+
+  if (!nearest.collapsed) {
+    return wanted;
+  }
+
+  const opens = nearest.collapsible && !nearest.locked && wanted >= nearest.collapseThreshold;
+
+  return opens ? Math.max(wanted, nearest.min - size) : 0;
+};
+
+type Given = { collapsed: boolean; freed: number };
+
+/** What one pane gives up toward `remaining`: its spare room, or everything above its collapsed size when pushed past the threshold. */
+const giveUp = (pane: SplitPane, size: number, remaining: number, budget: number): Given => {
+  if (pane.locked || pane.collapsed) {
+    return { collapsed: false, freed: 0 };
+  }
+
+  const spare = Math.max(0, size - pane.min);
+
+  if (remaining <= spare) {
+    return { collapsed: false, freed: remaining };
+  }
+
+  const drop = size - pane.collapsedSize;
+
+  const collapses =
+    pane.collapsible && remaining - spare >= pane.collapseThreshold && drop <= budget + EPSILON;
+
+  return collapses ? { collapsed: true, freed: drop } : { collapsed: false, freed: spare };
+};
+
 /**
  * Moves the boundary after pane `boundary` by `delta` pixels from `sizes`, the
  * layout the gesture started with, so a collapsed pane comes back when the
@@ -42,96 +81,57 @@ const resizeSplit = (
   boundary: number,
   delta: number,
 ): SplitLayout => {
-  const collapsed = panes.map((pane) => pane.collapsed);
-  const unchanged: SplitLayout = { collapsed, sizes: [...sizes] };
+  const unchanged: SplitLayout = {
+    collapsed: panes.map((pane) => pane.collapsed),
+    sizes: [...sizes],
+  };
+
   const [before, after] = outwardFrom(boundary, panes.length);
   const [growers, shrinkers] = delta > 0 ? [before, after] : [after, before];
-  const nearest = growers.at(0);
-  const nearestPane = nearest === undefined ? undefined : panes[nearest];
+  const nearest = growers.at(0) ?? -1;
+  const nearestPane = panes[nearest];
 
-  if (delta === 0 || nearest === undefined || !nearestPane || shrinkers.length === 0) {
+  if (!nearestPane) {
     return unchanged;
   }
 
   const sizeOf = (index: number): number => sizes[index] ?? 0;
-  const expanding = nearestPane.collapsed;
-  let wanted = Math.abs(delta);
-
-  if (expanding) {
-    if (!nearestPane.collapsible || nearestPane.locked || wanted < nearestPane.collapseThreshold) {
-      return unchanged;
-    }
-
-    wanted = Math.max(wanted, nearestPane.min - sizeOf(nearest));
-  }
-
-  const roomOf = (index: number): number => {
-    const pane = panes[index];
-
-    if (!pane || pane.locked || (pane.collapsed && index !== nearest)) {
-      return 0;
-    }
-
-    return Math.max(0, pane.max - sizeOf(index));
-  };
-
-  const capacity = growers.reduce((sum, index) => sum + roomOf(index), 0);
-  wanted = Math.min(wanted, capacity);
-
+  const roomAt = (index: number): number => roomOf(panes[index], sizeOf(index), index === nearest);
+  const capacity = growers.reduce((sum, index) => sum + roomAt(index), 0);
+  const wanted = Math.min(travelOf(nearestPane, sizeOf(nearest), delta), capacity);
+  const collapsed = [...unchanged.collapsed];
   const next = [...sizes];
   let freed = 0;
 
   for (const index of shrinkers) {
     const pane = panes[index];
-    const remaining = wanted - freed;
 
-    if (remaining <= EPSILON) {
-      break;
-    }
+    if (pane && wanted - freed > EPSILON) {
+      const given = giveUp(pane, sizeOf(index), wanted - freed, capacity - freed);
 
-    if (!pane || pane.locked || pane.collapsed) {
-      continue;
-    }
-
-    const size = sizeOf(index);
-    const spare = Math.max(0, size - pane.min);
-
-    if (remaining <= spare) {
-      next[index] = size - remaining;
-      freed = wanted;
-      break;
-    }
-
-    const collapses =
-      pane.collapsible &&
-      remaining - spare >= pane.collapseThreshold &&
-      freed + size - pane.collapsedSize <= capacity + EPSILON;
-
-    if (collapses) {
-      next[index] = pane.collapsedSize;
-      collapsed[index] = true;
-      freed += size - pane.collapsedSize;
-    } else {
-      next[index] = size - spare;
-      freed += spare;
+      next[index] = sizeOf(index) - given.freed;
+      collapsed[index] = pane.collapsed || given.collapsed;
+      freed += given.freed;
     }
   }
 
-  if (freed <= EPSILON || (expanding && freed < nearestPane.min - sizeOf(nearest) - EPSILON)) {
+  const opening = nearestPane.collapsed;
+  const opened = !opening || freed >= nearestPane.min - sizeOf(nearest) - EPSILON;
+
+  if (freed <= EPSILON || !opened) {
     return unchanged;
   }
 
   let unplaced = freed;
 
   for (const index of growers) {
-    const taken = Math.min(unplaced, roomOf(index));
+    const taken = Math.min(unplaced, roomAt(index));
+
     next[index] = sizeOf(index) + taken;
     unplaced -= taken;
   }
 
-  if (expanding) {
-    collapsed[nearest] = false;
-  }
+  collapsed[nearest] = false;
 
   return { collapsed, sizes: next };
 };

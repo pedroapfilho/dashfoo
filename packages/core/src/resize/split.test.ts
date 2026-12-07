@@ -123,7 +123,7 @@ describe("yieldMinimums", () => {
   });
 });
 
-const fit = (id: string, eligible: boolean) => ({
+const fitPane = (id: string, eligible: boolean) => ({
   collapsed: false,
   eligible,
   header: 30,
@@ -133,17 +133,17 @@ const fit = (id: string, eligible: boolean) => ({
 
 describe("collapseToFit", () => {
   test("collapses nothing when the minimums fit", () => {
-    expect(collapseToFit([fit("a", true), fit("b", true)], 600).size).toBe(0);
+    expect(collapseToFit([fitPane("a", true), fitPane("b", true)], 600).size).toBe(0);
   });
 
   test("collapses eligible panes last first until the rest fit", () => {
-    const panes = [fit("a", true), fit("b", false), fit("c", true)];
+    const panes = [fitPane("a", true), fitPane("b", false), fitPane("c", true)];
 
     expect([...collapseToFit(panes, 700)]).toEqual(["c"]);
     expect([...collapseToFit(panes, 400)]).toEqual(["c", "a"]);
   });
 
   test("always leaves one pane expanded", () => {
-    expect([...collapseToFit([fit("a", true), fit("b", true)], 10)]).toEqual(["b"]);
+    expect([...collapseToFit([fitPane("a", true), fitPane("b", true)], 10)]).toEqual(["b"]);
   });
 });

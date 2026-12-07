@@ -83,6 +83,25 @@ const dimensionContext = (group: HTMLElement, size: number): DimensionContext =>
 const minimumOf = (child: LayoutChild, context: DimensionContext, tabsetMinSize: number): number =>
   child.min ? toPixels(child.min, context) : tabsetMinSize;
 
+/** The size an expanded pane would collapse to: the one it declares, or its measured tab strip. */
+const headerSizeOf = (
+  child: LayoutChild,
+  element: HTMLElement | undefined,
+  context: DimensionContext,
+): number => {
+  if (child.type === "tabset" && child.collapsedSize) {
+    return toPixels(child.collapsedSize, context);
+  }
+
+  return (element && measureHeader(element, false)) ?? 0;
+};
+
+/** The declared threshold, or half the way between the minimum and the collapsed size. */
+const thresholdOf = (child: LayoutChild, context: DimensionContext, travel: number): number =>
+  child.type === "tabset" && child.collapseThreshold
+    ? toPixels(child.collapseThreshold, context)
+    : Math.max(0, travel) / 2;
+
 /** Every read a resize needs, taken once: a gesture then only does arithmetic and writes. */
 const measureSplit = (
   group: HTMLElement,
@@ -116,34 +135,20 @@ const measureSplit = (
   );
 
   const panes = node.children.map((child, index): SplitPane => {
-    const element = elements[index];
     const isCollapsed = collapsed[index] === true;
-    const min = minimums[index] ?? 0;
-
-    // A pane collapsed to fit stays that way until its split has room: a drag cannot open it.
-    const collapsible = isCollapsibleChild(node, child) && !fitIds.has(child.id);
-
-    const declared =
-      child.type === "tabset" && child.collapsedSize
-        ? toPixels(child.collapsedSize, context)
-        : undefined;
-
-    const header = isCollapsed
-      ? (sizes[index] ?? 0)
-      : (declared ?? (element && measureHeader(element, false)) ?? 0);
+    const size = sizes[index] ?? 0;
+    const min = isCollapsed ? minimumOf(child, context, tabsetMinSize) : (minimums[index] ?? 0);
+    const header = isCollapsed ? size : headerSizeOf(child, elements[index], context);
 
     return {
       collapsed: isCollapsed,
       collapsedSize: header,
-      collapseThreshold:
-        child.type === "tabset" && child.collapseThreshold
-          ? toPixels(child.collapseThreshold, context)
-          : Math.max(0, (isCollapsed ? minimumOf(child, context, tabsetMinSize) : min) - header) /
-            2,
-      collapsible,
+      collapseThreshold: thresholdOf(child, context, min - header),
+      // A pane collapsed to fit stays that way until its split has room: a drag cannot open it.
+      collapsible: isCollapsibleChild(node, child) && !fitIds.has(child.id),
       locked: child.enableResize === false,
       max: child.max ? toPixels(child.max, context) : Number.POSITIVE_INFINITY,
-      min: isCollapsed ? minimumOf(child, context, tabsetMinSize) : min,
+      min,
     };
   });
 

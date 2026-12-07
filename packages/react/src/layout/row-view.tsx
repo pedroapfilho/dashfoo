@@ -53,10 +53,41 @@ const RowPaneContent = ({ child, renderTabset, slot }: RowPaneContentProps): Rea
     </TabsetSlotContext.Provider>
   );
 
+type RowPaneProps = RowPaneContentProps & { domId: string; sizing: PaneSizing | undefined };
+
+const RowPane = ({ child, domId, renderTabset, sizing, slot }: RowPaneProps): ReactNode => (
+  <div
+    data-collapsed={slot.collapsed ? "" : undefined}
+    data-dashfoo={PART.pane}
+    data-node-id={child.id}
+    id={domId}
+    style={{
+      "--dashfoo-pane-basis": sizing?.basis,
+      "--dashfoo-pane-grow": sizing?.grow,
+      "--dashfoo-pane-max": sizing?.max,
+      "--dashfoo-pane-min": sizing?.min,
+    }}
+  >
+    <RowPaneContent child={child} renderTabset={renderTabset} slot={slot} />
+  </div>
+);
+
 const isModelCollapsed = (child: LayoutChild): boolean =>
   child.type === "tabset" && child.collapsed === true;
 
 const isLocked = (child: LayoutChild): boolean => child.enableResize === false;
+
+/** A splitter with only locked panes on one side has nothing it can move. */
+const boundaryLocked = (node: RowNode, index: number): boolean =>
+  node.children.slice(0, index).every(isLocked) || node.children.slice(index).every(isLocked);
+
+/** The share of the split's weight a pane holds, out of 100; a collapsed one holds none. */
+const shareOf = (
+  child: LayoutChild | undefined,
+  collapsedIds: ReadonlySet<string>,
+  weightTotal: number,
+): number =>
+  child && weightTotal > 0 && !collapsedIds.has(child.id) ? (child.weight / weightTotal) * 100 : 0;
 
 type RowSplit = {
   begin: (boundary: number) => SplitSession | null;
@@ -168,59 +199,35 @@ const RowGroup = ({ isRoot = false, node, renderTabset }: RowGroupProps): ReactN
       data-row-id={node.id}
       ref={elementRef}
     >
-      {node.children.map((child, index) => {
-        const collapsed = collapsedIds.has(child.id);
-        const boundary = index - 1;
-
-        return (
-          <Fragment key={child.id}>
-            {index > 0 ? (
-              <RowSplitter
-                control={{ begin: () => begin(boundary) }}
-                controls={resizePanelId(documentId, node.children[boundary]?.id ?? "")}
-                disabled={
-                  !resizable ||
-                  node.children.slice(0, index).every(isLocked) ||
-                  node.children.slice(index).every(isLocked)
-                }
-                onToggleCollapse={() => {
-                  toggleCollapse(boundary);
-                }}
-                orientation={node.orientation}
-                value={
-                  weightTotal > 0 && !collapsedIds.has(node.children[boundary]?.id ?? "")
-                    ? ((node.children[boundary]?.weight ?? 0) / weightTotal) * 100
-                    : 0
-                }
-              />
-            ) : null}
-            <div
-              data-collapsed={collapsed ? "" : undefined}
-              data-dashfoo={PART.pane}
-              data-node-id={child.id}
-              id={resizePanelId(documentId, child.id)}
-              style={{
-                "--dashfoo-pane-basis": sizing[index]?.basis,
-                "--dashfoo-pane-grow": sizing[index]?.grow,
-                "--dashfoo-pane-max": sizing[index]?.max,
-                "--dashfoo-pane-min": sizing[index]?.min,
+      {node.children.map((child, index) => (
+        <Fragment key={child.id}>
+          {index > 0 ? (
+            <RowSplitter
+              control={{ begin: () => begin(index - 1) }}
+              controls={resizePanelId(documentId, node.children[index - 1]?.id ?? "")}
+              disabled={!resizable || boundaryLocked(node, index)}
+              onToggleCollapse={() => {
+                toggleCollapse(index - 1);
               }}
-            >
-              <RowPaneContent
-                child={child}
-                renderTabset={renderTabset}
-                slot={{
-                  alone,
-                  canCollapse: isCollapsibleChild(node, child) && !collapsed,
-                  collapsed,
-                  collapsedToFit: fitIds.has(child.id),
-                  orientation: node.orientation,
-                }}
-              />
-            </div>
-          </Fragment>
-        );
-      })}
+              orientation={node.orientation}
+              value={shareOf(node.children[index - 1], collapsedIds, weightTotal)}
+            />
+          ) : null}
+          <RowPane
+            child={child}
+            domId={resizePanelId(documentId, child.id)}
+            renderTabset={renderTabset}
+            sizing={sizing[index]}
+            slot={{
+              alone,
+              canCollapse: isCollapsibleChild(node, child) && !collapsedIds.has(child.id),
+              collapsed: collapsedIds.has(child.id),
+              collapsedToFit: fitIds.has(child.id),
+              orientation: node.orientation,
+            }}
+          />
+        </Fragment>
+      ))}
     </div>
   );
 };

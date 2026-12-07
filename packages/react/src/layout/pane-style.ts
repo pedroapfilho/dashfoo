@@ -61,6 +61,20 @@ const collapsedSizing = (child: LayoutChild): PaneSizing => ({
   min: undefined,
 });
 
+// shortcut: a minimum in a relative unit, or beside a collapsed pane, does not yield; upgrade when a layout needs it
+const minimumCss = (
+  child: LayoutChild,
+  minimum: number | undefined,
+  total: number | undefined,
+  gutters: number,
+): string | undefined => {
+  if (minimum === undefined || total === undefined || total <= 0) {
+    return child.min ? toCssLength(child.min) : undefined;
+  }
+
+  return `min(${minimum}px, calc((100% - ${gutters}px) * ${minimum / total}))`;
+};
+
 /**
  * The whole split as CSS, straight from the model, so the server renders the
  * sizes the client keeps. A minimum the split is too small for yields in
@@ -91,28 +105,17 @@ const paneSizing = ({
   const gutters = gutter * (node.children.length - 1);
   const lastFlexible = expanded.findLast((child) => child.size === undefined) ?? expanded.at(-1);
 
-  return node.children.map((child) => {
-    if (collapsedIds.has(child.id)) {
-      return collapsedSizing(child);
-    }
-
-    const minimum = minimums.get(child.id);
-    const explicit = child.min ? toCssLength(child.min) : undefined;
-
-    // shortcut: a minimum in a relative unit, or beside a collapsed pane, does not yield; upgrade when a layout needs it
-    const yielding =
-      minimum !== undefined && minimumTotal !== undefined && minimumTotal > 0
-        ? `min(${minimum}px, calc((100% - ${gutters}px) * ${minimum / minimumTotal}))`
-        : undefined;
-
-    return {
-      basis: child.size ? toCssLength(child.size) : "0px",
-      // A split of only sized children still has to fill its row, so the last one takes the slack.
-      grow: child.size === undefined ? child.weight : Number(child === lastFlexible),
-      max: child.max ? toCssLength(child.max) : undefined,
-      min: yielding ?? explicit,
-    };
-  });
+  return node.children.map((child) =>
+    collapsedIds.has(child.id)
+      ? collapsedSizing(child)
+      : {
+          basis: child.size ? toCssLength(child.size) : "0px",
+          // A split of only sized children still has to fill its row, so the last one takes the slack.
+          grow: child.size === undefined ? child.weight : Number(child === lastFlexible),
+          max: child.max ? toCssLength(child.max) : undefined,
+          min: minimumCss(child, minimums.get(child.id), minimumTotal, gutters),
+        },
+  );
 };
 
 export { descendantMinSize, paneSizing };
