@@ -94,6 +94,18 @@ describe("floating panels", () => {
     expect(within(floatPanel()!).getByLabelText("Move tabset")).toBeInTheDocument();
   });
 
+  test("a float holding a single tab has no grip: its title bar and the tab already move it", () => {
+    render(
+      <DashfooLayout
+        components={components}
+        defaultModel={{ ...model(), floats: [floatNode("f1", "t3", "chart", "Chart")] }}
+        floatable
+      />,
+    );
+
+    expect(within(floatPanel()!).queryByLabelText("Move tabset")).toBeNull();
+  });
+
   test("dragging the title bar moves the float and commits one update", () => {
     render(<DashfooLayout components={components} defaultModel={model()} floatable />);
     fireEvent.click(screen.getByLabelText("Float panel"));

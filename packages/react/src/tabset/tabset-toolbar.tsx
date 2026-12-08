@@ -3,12 +3,13 @@
 import type { TabsetNode } from "@dashfoo/core";
 import { warnOnce } from "@dashfoo/core/internal";
 import type { ComponentProps, MouseEvent, ReactNode } from "react";
-import { forwardRef, useMemo } from "react";
+import { forwardRef, useContext, useMemo } from "react";
 
 import { useDraggedNodeId, useNodeDraggable } from "../drag/drag-hooks";
-import { useHasFloatLayer } from "../float/float-context";
+import { InsideFloatContext, useHasFloatLayer } from "../float/float-context";
 import { measureFloatRect } from "../float/float-geometry";
 import { useLayout } from "../layout/layout-store";
+import { useTabsetSlot } from "../layout/tabset-slot";
 import { panelDomId } from "../lib/dom-ids";
 import { mergeRefs } from "../lib/merge-refs";
 import type { StatefulButtonProps } from "../lib/state-props";
@@ -38,6 +39,22 @@ type TabsetChrome = {
 const tabsetDragLabel = (node: TabsetNode, activeTabName: string): string =>
   node.children.length > 1 ? `${activeTabName} (+${node.children.length - 1})` : activeTabName;
 
+const useTabsetDraggable = (): boolean => {
+  const draggable = useTabsetInternals((state) => state.can.draggable);
+  const isMaximized = useTabset((state) => state.isMaximized);
+
+  return draggable && !isMaximized;
+};
+
+/** The only tab of a floating panel: the panel's title bar and the tab itself already move it. */
+const useIsWholeFloat = (): boolean => {
+  const insideFloat = useContext(InsideFloatContext);
+  const { alone } = useTabsetSlot();
+  const tabCount = useTabset((state) => state.node.children.length);
+
+  return insideFloat && alone && tabCount === 1;
+};
+
 /**
  * One answer per control, shared by the controls and by the layout deciding
  * whether to render a toolbar at all, so the two cannot disagree.
@@ -45,7 +62,8 @@ const tabsetDragLabel = (node: TabsetNode, activeTabName: string): string =>
 const useTabsetChrome = (): TabsetChrome => {
   const floatable = useLayout((state) => state.floatable);
   const isMaximized = useTabset((state) => state.isMaximized);
-  const draggable = useTabsetInternals((state) => state.can.draggable);
+  const draggable = useTabsetDraggable();
+  const isWholeFloat = useIsWholeFloat();
   const overflowCount = useTabset((state) => state.overflowItems.length);
   const showMaximize = useTabset((state) => state.showMaximize);
   const hasFloatLayer = useHasFloatLayer();
@@ -64,20 +82,21 @@ const useTabsetChrome = (): TabsetChrome => {
   return {
     collapse,
     float: floatable && !isMaximized && hasFloatLayer,
-    grip: draggable && !isMaximized,
+    grip: draggable && !isWholeFloat,
     maximize: showMaximize,
     overflow: overflowCount > 0,
   };
 };
 
-type TabsetDrag = { grip: boolean; label: string; node: TabsetNode };
+type TabsetDrag = { draggable: boolean; grip: boolean; label: string; node: TabsetNode };
 
 const useTabsetDrag = (): TabsetDrag => {
   const activeTabName = useTabset((state) => state.activeTab?.name ?? "");
   const node = useTabset((state) => state.node);
+  const draggable = useTabsetDraggable();
   const { grip } = useTabsetChrome();
 
-  return { grip, label: tabsetDragLabel(node, activeTabName), node };
+  return { draggable, grip, label: tabsetDragLabel(node, activeTabName), node };
 };
 
 type TabsetGripState = { isDragging: boolean };
