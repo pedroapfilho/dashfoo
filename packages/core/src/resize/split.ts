@@ -60,22 +60,22 @@ const giveUp = (
     return { collapsed: false, freed: 0 };
   }
 
-  const spare = Math.max(0, size - pane.min);
-
-  if (remaining <= spare) {
-    return { collapsed: false, freed: remaining };
-  }
-
   const drop = size - pane.collapsedSize;
+  const collapsible = pane.collapsible && drop > EPSILON;
+  // A pane that can collapse is never shown smaller than its collapsed size: there it collapses, or stays.
+  const floor = collapsible ? Math.max(pane.min, pane.collapsedSize) : pane.min;
+  const spare = Math.max(0, size - floor);
 
   // The threshold is about how far the pointer went, the budget about what the growing side can take.
   const collapses =
-    pane.collapsible &&
+    collapsible &&
+    pushed > spare &&
     pushed - spare >= pane.collapseThreshold &&
-    drop > EPSILON &&
     drop <= budget + EPSILON;
 
-  return collapses ? { collapsed: true, freed: drop } : { collapsed: false, freed: spare };
+  return collapses
+    ? { collapsed: true, freed: drop }
+    : { collapsed: false, freed: Math.min(remaining, spare) };
 };
 
 /**

@@ -1,7 +1,7 @@
 "use client";
 
 import type { RowNode } from "@dashfoo/core";
-import { collapseToFit } from "@dashfoo/core";
+import { collapseToFit, toPixels } from "@dashfoo/core";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { childParts, PART } from "../lib/parts";
@@ -57,7 +57,7 @@ const useCollapseToFit = ({
           eligible: isCollapsibleChild(node, child) && !collapsed,
           header: headerSizeOf(child, elements[index], context, vertical),
           id: child.id,
-          minimum: minPixels(child) ?? 0,
+          minimum: child.min ? toPixels(child.min, context) : (minPixels(child) ?? 0),
         };
       }),
       available,

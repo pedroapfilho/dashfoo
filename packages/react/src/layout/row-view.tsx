@@ -108,6 +108,8 @@ type RowSplit = {
   sizing: Array<PaneSizing>;
 };
 
+const SIZING_KEYS = ["enableResize", "max", "min", "size", "weight"] as const;
+
 /**
  * A gesture measures the panes it starts with. When the split's children or
  * their sizing change under it, or the split goes away, the gesture is dropped,
@@ -118,7 +120,7 @@ const useGestureGuard = (node: RowNode): ((session: SplitSession) => SplitSessio
 
   const structure = JSON.stringify([
     node.orientation,
-    node.children.map(({ children: _children, ...sizing }) => sizing),
+    node.children.map((child) => [child.id, ...SIZING_KEYS.map((key) => child[key])]),
   ]);
 
   useLayoutEffect(
