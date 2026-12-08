@@ -120,7 +120,11 @@ const useGestureGuard = (node: RowNode): ((session: SplitSession) => SplitSessio
 
   const structure = JSON.stringify([
     node.orientation,
-    node.children.map((child) => [child.id, ...SIZING_KEYS.map((key) => child[key])]),
+    node.children.map((child) => [
+      child.id,
+      child.type === "tabset" && child.collapsed,
+      ...SIZING_KEYS.map((key) => child[key]),
+    ]),
   ]);
 
   useLayoutEffect(

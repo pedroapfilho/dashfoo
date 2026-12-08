@@ -48,6 +48,10 @@ const travelOf = (nearest: SplitPane, size: number, delta: number): number => {
   return opens ? Math.max(wanted, nearest.min - size) : 0;
 };
 
+/** A pane that can collapse is never shown smaller than its collapsed size: there it collapses, or stays. */
+const floorOf = (pane: SplitPane): number =>
+  pane.collapsible ? Math.max(pane.min, pane.collapsedSize) : pane.min;
+
 type Given = { collapsed: boolean; freed: number };
 
 /** What one pane gives up toward `remaining`: its spare room, or everything above its collapsed size when `pushed` past the threshold. */
@@ -61,20 +65,19 @@ const giveUp = (
   }
 
   const drop = size - pane.collapsedSize;
-  const collapsible = pane.collapsible && drop > EPSILON;
-  // A pane that can collapse is never shown smaller than its collapsed size: there it collapses, or stays.
-  const floor = collapsible ? Math.max(pane.min, pane.collapsedSize) : pane.min;
-  const spare = Math.max(0, size - floor);
+  const spare = Math.max(0, size - floorOf(pane));
 
   // The threshold is about how far the pointer went, the budget about what the growing side can take.
+  // A pane sitting on its strip collapses without giving anything up; one squeezed under it stays as it is.
   const collapses =
-    collapsible &&
+    pane.collapsible &&
+    drop >= -EPSILON &&
     pushed > spare &&
     pushed - spare >= pane.collapseThreshold &&
     drop <= budget + EPSILON;
 
   return collapses
-    ? { collapsed: true, freed: drop }
+    ? { collapsed: true, freed: Math.max(0, drop) }
     : { collapsed: false, freed: Math.min(remaining, spare) };
 };
 
@@ -132,7 +135,9 @@ const resizeSplit = (
   const opening = nearestPane.collapsed;
   const opened = !opening || freed >= nearestPane.min - sizeOf(nearest) - EPSILON;
 
-  if (freed <= EPSILON || !opened) {
+  const flipped = collapsed.some((value, index) => value !== unchanged.collapsed[index]);
+
+  if ((freed <= EPSILON && !flipped) || !opened) {
     return unchanged;
   }
 
@@ -208,6 +213,6 @@ const collapseToFit = (panes: ReadonlyArray<FitPane>, available: number): Set<st
   return fitted;
 };
 
-export { collapseToFit, resizeSplit, yieldMinimums };
+export { collapseToFit, floorOf, resizeSplit, yieldMinimums };
 
 export type { FitPane, SplitLayout, SplitPane };

@@ -1,6 +1,6 @@
 import type { SplitLayout, SplitPane } from "@dashfoo/core";
 import { resizeSplit } from "@dashfoo/core";
-import { snapEnabled } from "@dashfoo/core/internal";
+import { floorOf, snapEnabled } from "@dashfoo/core/internal";
 
 import type { SplitMeasure } from "./split-measure";
 import { measureSplit } from "./split-measure";
@@ -20,7 +20,9 @@ const AT_MINIMUM = 0.5;
 const keyboardPanes = (measure: SplitMeasure, boundary: number): Array<SplitPane> =>
   measure.panes.map((pane, index) => {
     const beside = index === boundary || index === boundary + 1;
-    const atEdge = pane.collapsed || (measure.layout.sizes[index] ?? 0) - pane.min <= AT_MINIMUM;
+
+    const atEdge =
+      pane.collapsed || (measure.layout.sizes[index] ?? 0) - floorOf(pane) <= AT_MINIMUM;
 
     return beside && atEdge ? { ...pane, collapseThreshold: 0 } : pane;
   });

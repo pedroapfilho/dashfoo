@@ -29,12 +29,22 @@ describe("resizeSplit", () => {
     expect(sizes).toEqual([100, 900]);
   });
 
-  test("a pane already smaller than its collapsed size stops at its minimum", () => {
+  test("a pane squeezed under its collapsed size stays as it is", () => {
     const squeezed = pane({ collapsedSize: 160, collapseThreshold: 20, collapsible: true });
 
     expect(resizeSplit([pane(), squeezed], [400, 140], 0, 80)).toEqual({
       collapsed: [false, false],
-      sizes: [440, 100],
+      sizes: [400, 140],
+    });
+  });
+
+  test("a pane sitting on its strip collapses without changing size", () => {
+    const sidebar = pane({ collapsedSize: 32, collapseThreshold: 24, collapsible: true, min: 0 });
+
+    expect(resizeSplit([pane(), sidebar], [768, 32], 0, 10).collapsed).toEqual([false, false]);
+    expect(resizeSplit([pane(), sidebar], [768, 32], 0, Number.POSITIVE_INFINITY)).toEqual({
+      collapsed: [false, true],
+      sizes: [768, 32],
     });
   });
 

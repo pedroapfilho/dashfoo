@@ -121,21 +121,9 @@ const commitLayout = (
     measure.context,
   );
 
-  // With no weighted pane to take the difference, the sizes are shares of the row: all of them land where they were released.
-  const shared = node.children.every(
-    (child, index) => child.size !== undefined || layout.collapsed[index] === true,
-  );
-
   for (const [index, child] of children.entries()) {
-    const moved = Math.abs((layout.sizes[index] ?? 0) - (measure.layout.sizes[index] ?? 0));
-
     if (layout.collapsed[index] !== measure.layout.collapsed[index]) {
       child.collapsed = layout.collapsed[index] === true;
-    }
-
-    // A size the gesture left alone keeps the value it was declared with, not the pixels it was drawn at.
-    if (!shared && moved < 0.01) {
-      delete child.size;
     }
   }
 

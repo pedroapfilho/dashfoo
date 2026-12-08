@@ -5,6 +5,7 @@ import { decideSnap } from "../snap/snap";
 import type { DimensionContext } from "./dimension";
 import { fromPixels } from "./dimension";
 import type { SplitLayout, SplitPane } from "./split";
+import { floorOf } from "./split";
 
 /** One entry per child of the row, in order: what `adjustSplit` takes as `children`. */
 type SplitCommit = Array<{ size?: Dimension; weight: number }>;
@@ -78,7 +79,9 @@ const snapSplit = (
 
     const moved = Math.abs(size - (layout.sizes[index] ?? 0)) > SNAP_EPSILON;
 
-    return pane !== undefined && size >= pane.min && size <= pane.max && !(pane.locked && moved);
+    return (
+      pane !== undefined && size >= floorOf(pane) && size <= pane.max && !(pane.locked && moved)
+    );
   });
 
   return allowed ? { layout: { ...layout, sizes }, snapped: true } : { layout, snapped: false };
