@@ -189,19 +189,20 @@ builds alternating on the same machine. The baseline is main, on rrp 4.24.
 | Per 240-move drag      | Light: rrp | Light: own | Heavy: rrp | Heavy: own |
 | ---------------------- | ---------- | ---------- | ---------- | ---------- |
 | React commits          | 240        | 0          | 240        | 0          |
-| Script time            | 276 ms     | 137 ms     | 345 ms     | 188 ms     |
-| Style recalc time      | 219 ms     | 234 ms     | 267 ms     | 287 ms     |
-| Layout time            | 127 ms     | 138 ms     | 1576 ms    | 1677 ms    |
-| Total main-thread time | 1204 ms    | 1092 ms    | 6312 ms    | 6266 ms    |
-| Frame time, p95        | 16.7 ms    | 16.8 ms    | 16.7 ms    | 16.7 ms    |
+| Script time            | 241 ms     | 114 ms     | 296 ms     | 142 ms     |
+| Style recalc time      | 211 ms     | 197 ms     | 260 ms     | 258 ms     |
+| Layout time            | 123 ms     | 128 ms     | 1477 ms    | 1590 ms    |
+| Total main-thread time | 1098 ms    | 955 ms     | 6053 ms    | 6008 ms    |
+| Frame time, p95        | 16.8 ms    | 16.8 ms    | 16.7 ms    | 16.8 ms    |
 
 What that says: the React work is gone and scripting is about half in both
-scenarios. On the light layout that is a 9% lower total. On the heavy one the
-totals are level: script, style and layout together are a third of that time
-and layout alone is most of the third, the same job for both engines, while
-scripting is 3 to 5% of the total. Style
-and layout time read 6 to 9% higher than rrp in every run; the cause is not
-identified, and it is smaller than what scripting saves.
+scenarios. On the light layout that is a 13% lower total. On the heavy one the
+totals are level: layout alone is a quarter of that time, the same job for both
+engines, while scripting is 2 to 5% of it. Style time is level with rrp. Layout
+time on the heavy layout read higher than rrp in every run, 8% at the median,
+about half a millisecond a frame under the 4x throttle; the cause is not
+identified (clipping the pane's overflow, as rrp's panels do, changed nothing),
+and it is smaller than what scripting saves.
 
 The first version of this engine wrote the live sizes as custom properties
 and lost this comparison: 1513 ms of style recalculation on the heavy layout
