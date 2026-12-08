@@ -1,9 +1,10 @@
 import { defineConfig } from "oxlint";
 import awesomeness from "oxlint-config-awesomeness";
 import shadcn from "oxlint-config-awesomeness/shadcn";
+import systomic from "oxlint-config-awesomeness/systomic";
 
 export default defineConfig({
-  extends: [awesomeness, shadcn],
+  extends: [awesomeness, shadcn, systomic],
   rules: {
     // ADR 0005: the drag adapter in packages/react/src/drag is the only module
     // that may touch dnd-kit, so the primitive stays swappable.
@@ -69,4 +70,5 @@ export default defineConfig({
       rules: { "no-restricted-imports": "off" },
     },
   ],
+  settings: { systomic: { packages: ["@dashfoo/*"] } },
 });
