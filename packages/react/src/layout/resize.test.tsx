@@ -329,6 +329,15 @@ describe("pointer resizing", () => {
     expect(splitter()).toHaveAttribute("aria-valuenow", "40");
   });
 
+  test("a press that loses its capture still leaves the splitter measured", () => {
+    renderLayout(twoPanes({ weight: 3 }, { weight: 1 }));
+
+    fireEvent.pointerDown(splitter(), { button: 0, clientX: 400, pointerId: 1 });
+    fireEvent.lostPointerCapture(splitter(), { pointerId: 1 });
+
+    expect(splitter()).toHaveAttribute("aria-valuenow", "40");
+  });
+
   test("a sized pane is committed in its own unit and the weights stay", () => {
     const { actions } = renderLayout(twoPanes({ size: 400 }));
 

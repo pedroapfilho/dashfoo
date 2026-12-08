@@ -67,6 +67,13 @@ describe("paneSizing", () => {
     expect(vars.map((pane) => pane.grow)).toEqual([1, 1.5]);
   });
 
+  test("weights far below one still fill the row", () => {
+    const node = row([leaf("a", { weight: 1e-7 }), leaf("b", { weight: 1e-7 })]);
+    const vars = paneSizing({ collapsedIds: new Set(), gutter: 0, node, tabsetMinSize: 50 });
+
+    expect(vars.map((pane) => pane.grow)).toEqual([1, 1]);
+  });
+
   test("a minimum in a relative unit and a maximum pass through as CSS lengths", () => {
     const node = row([leaf("a", { max: "60%", min: "20%" }), leaf("b")]);
     const [a] = paneSizing({ collapsedIds: none, gutter: 8, node, tabsetMinSize: 300 });

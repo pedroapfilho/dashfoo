@@ -61,9 +61,6 @@ const collapsedSizing = (child: LayoutChild): PaneSizing => ({
   min: undefined,
 });
 
-/** Keeps a vanishing weight from turning every grow factor into `Infinity`. */
-const MAX_GROW_SCALE = 1e6;
-
 type Yield = {
   /** What the expanded panes do not get: the gutters and every collapsed pane's declared size. */
   reserved: string;
@@ -136,7 +133,7 @@ const paneSizing = ({
   );
 
   // Grow factors below one leave part of the row empty, at once when they sum below one and otherwise once a sibling hits a limit.
-  const scale = smallest < 1 ? Math.min(1 / smallest, MAX_GROW_SCALE) : 1;
+  const scale = smallest < 1 ? 1 / smallest : 1;
   const lastFlexible = expanded.findLast((child) => child.size === undefined) ?? expanded.at(-1);
 
   return node.children.map((child) =>
@@ -145,7 +142,10 @@ const paneSizing = ({
       : {
           basis: child.size ? toCssLength(child.size) : "0px",
           // A split of only sized children still has to fill its row, so the last one takes the slack.
-          grow: child.size === undefined ? child.weight * scale : Number(child === lastFlexible),
+          grow:
+            child.size === undefined
+              ? Math.min(child.weight * scale, Number.MAX_VALUE)
+              : Number(child === lastFlexible),
           max: child.max ? toCssLength(child.max) : undefined,
           min: minimumCss(child, minimums.get(child.id), yielding),
         },

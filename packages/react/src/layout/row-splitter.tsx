@@ -50,9 +50,9 @@ const useMeasuredValues = (
 
   // A split that cannot be measured right now keeps what it last reported.
   const measure = (): void => {
-    const next = control.describe();
+    const next = focused.current ? control.describe() : null;
 
-    if (next && focused.current) {
+    if (next) {
       setValues((current) => (sameValues(current, next) ? current : next));
     }
   };
@@ -134,6 +134,7 @@ const RowSplitter = ({
       onDoubleClick={handleDoubleClick}
       onFocus={measured.handleFocus}
       onKeyDown={handleKeyDown}
+      onLostPointerCapture={measured.handleSettle}
       onPointerCancel={measured.handleSettle}
       onPointerDown={handlePointerDown}
       onPointerUp={measured.handleSettle}
