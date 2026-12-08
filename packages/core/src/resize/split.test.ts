@@ -29,6 +29,27 @@ describe("resizeSplit", () => {
     expect(sizes).toEqual([100, 900]);
   });
 
+  test("a pane already smaller than its collapsed size stops at its minimum", () => {
+    const squeezed = pane({ collapsedSize: 160, collapseThreshold: 20, collapsible: true });
+
+    expect(resizeSplit([pane(), squeezed], [400, 140], 0, 80)).toEqual({
+      collapsed: [false, false],
+      sizes: [440, 100],
+    });
+  });
+
+  test("a maximum on the growing side does not stop a collapse that fits", () => {
+    const panes = [
+      pane({ max: 330 }),
+      pane({ collapsedSize: 80, collapseThreshold: 80, collapsible: true }),
+    ];
+
+    expect(resizeSplit(panes, [200, 200], 0, Number.POSITIVE_INFINITY)).toEqual({
+      collapsed: [false, true],
+      sizes: [320, 80],
+    });
+  });
+
   test("stops at a maximum without pushing past it", () => {
     const { sizes } = resizeSplit([pane({ max: 450 }), pane()], [400, 600], 0, 300);
 

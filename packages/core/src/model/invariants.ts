@@ -66,21 +66,14 @@ const expandIfAllCollapsed = (children: RowNode["children"]): RowNode["children"
  * on every persist. `snap` is row-only, so it travels only to a row survivor.
  */
 const inheritSlot = (row: RowNode, survivor: RowChild): RowChild => {
-  const sized: RowChild = {
-    ...survivor,
-    weight: row.weight,
-  };
+  // Its own `size` and resize lock were for the row that is gone, along the other axis.
+  const { enableResize: _enableResize, size: _size, ...own } = survivor;
+  const sized: RowChild = { ...own, weight: row.weight };
 
-  if (row.min !== undefined) {
-    sized.min = row.min;
-  }
-
-  if (row.max !== undefined) {
-    sized.max = row.max;
-  }
-
-  if (row.size !== undefined) {
-    sized.size = row.size;
+  for (const key of ["enableResize", "max", "min", "size"] as const) {
+    if (row[key] !== undefined) {
+      Object.assign(sized, { [key]: row[key] });
+    }
   }
 
   if (sized.type === "row" && row.snap !== undefined) {

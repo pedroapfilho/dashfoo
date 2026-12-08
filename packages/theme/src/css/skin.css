@@ -503,11 +503,9 @@
 }
 [data-dashfoo="splitter"][aria-orientation="vertical"] {
   width: var(--dashfoo-splitter-size);
-  cursor: col-resize;
 }
 [data-dashfoo="splitter"][aria-orientation="horizontal"] {
   height: var(--dashfoo-splitter-size);
-  cursor: row-resize;
 }
 [data-dashfoo="splitter"]::before {
   content: "";
@@ -551,9 +549,6 @@
   transition: var(--dashfoo-snap-transition, flex-grow 140ms cubic-bezier(0.4, 0, 0.2, 1));
 }
 
-[data-dashfoo="splitter"][data-disabled] {
-  cursor: default;
-}
 [data-dashfoo="splitter"][data-disabled]::before {
   display: none;
 }

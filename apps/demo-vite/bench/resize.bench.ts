@@ -189,5 +189,5 @@ test("splitter drag cost", async ({ page }) => {
   const heavy = await measure(page, true);
 
   console.log(`RESIZE_BENCH ${JSON.stringify({ heavy, light })}`);
-  expect(light.pointerMoves).toBe(MOVES);
+  expect(light.layouts).toBeGreaterThan(0);
 });

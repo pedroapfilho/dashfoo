@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { childParts, PART } from "../lib/parts";
 
-import { isCollapsibleChild, measureHeader, spaceForPanes } from "./split-measure";
+import { dimensionContext, headerSizeOf, isCollapsibleChild, spaceForPanes } from "./split-measure";
 
 type LayoutChild = RowNode["children"][number];
 
@@ -45,17 +45,17 @@ const useCollapseToFit = ({
     }
 
     const elements = childParts(group, PART.pane);
+    const context = dimensionContext(group, node.orientation === "row");
 
     const next = collapseToFit(
       node.children.map((child, index) => {
-        const element = elements[index];
         const collapsed = child.type === "tabset" && child.collapsed === true;
         const vertical = node.orientation === "row" && (collapsed || fitIds.has(child.id));
 
         return {
           collapsed,
           eligible: isCollapsibleChild(node, child) && !collapsed,
-          header: element && measureHeader(element, vertical),
+          header: headerSizeOf(child, elements[index], context, vertical),
           id: child.id,
           minimum: minPixels(child) ?? 0,
         };

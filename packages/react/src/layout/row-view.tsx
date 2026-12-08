@@ -249,7 +249,7 @@ const RowGroup = ({ isRoot = false, node, renderTabset }: RowGroupProps): ReactN
   const toggleCollapse = (boundary: number): void => {
     const target = node.children[boundary];
 
-    if (target && isCollapsibleChild(node, target) && !fitIds.has(target.id)) {
+    if (target && !isLocked(target) && isCollapsibleChild(node, target) && !fitIds.has(target.id)) {
       dispatch({
         collapsed: target.collapsed !== true,
         tabsetId: target.id,

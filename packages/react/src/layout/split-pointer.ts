@@ -1,3 +1,5 @@
+import { flushSync } from "react-dom";
+
 import { cssPixels } from "../lib/css-pixels";
 import { childParts, closestPart, PART, partsIn } from "../lib/parts";
 
@@ -43,6 +45,7 @@ const crossingSplitter = (splitter: HTMLElement, x: number, y: number): HTMLElem
   return partsIn(layout, PART.splitter).find((candidate) => {
     if (
       candidate.getAttribute("aria-orientation") === axis ||
+      Object.hasOwn(candidate.dataset, "disabled") ||
       closestPart(candidate, PART.layout) !== layout
     ) {
       return false;
@@ -116,8 +119,10 @@ const startSplitDrag = (splitter: HTMLElement, event: PointerEvent, onEnd: () =>
       splitter.releasePointerCapture(pointerId);
     }
 
+    // Each commit renders before the next: a controlled layout reduces the second from the model the first produced.
     for (const session of sessions) {
-      session.end();
+      // oxlint-disable-next-line node/no-sync -- React's flushSync, not a blocking Node call
+      flushSync(session.end);
     }
 
     onEnd();

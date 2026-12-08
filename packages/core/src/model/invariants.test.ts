@@ -76,6 +76,20 @@ describe("normalize", () => {
     expect(lifted?.max).toEqual({ unit: "px", value: 480 });
   });
 
+  test("the lifted child drops the size and resize lock it had inside the collapsing row", () => {
+    const survivor = tabset("ts1", [tab("t1")], {
+      enableResize: false,
+      size: { unit: "px", value: 300 },
+    });
+
+    const collapsing = row("r1", [survivor], { orientation: "column" });
+    const result = normalize(model(row("root", [collapsing, tabset("ts2", [tab("t2")])])));
+
+    const lifted = result.layout.children[0];
+    expect(lifted?.size).toBeUndefined();
+    expect(lifted?.enableResize).toBeUndefined();
+  });
+
   test("carries snap onto a lifted row", () => {
     const inner = row("r2", [tabset("ts1", [tab("t1")]), tabset("ts2", [tab("t2")])]);
     const collapsing = row("r1", [inner], { snap: { step: 8, threshold: 12 } });

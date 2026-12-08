@@ -50,8 +50,12 @@ const travelOf = (nearest: SplitPane, size: number, delta: number): number => {
 
 type Given = { collapsed: boolean; freed: number };
 
-/** What one pane gives up toward `remaining`: its spare room, or everything above its collapsed size when pushed past the threshold. */
-const giveUp = (pane: SplitPane, size: number, remaining: number, budget: number): Given => {
+/** What one pane gives up toward `remaining`: its spare room, or everything above its collapsed size when `pushed` past the threshold. */
+const giveUp = (
+  pane: SplitPane,
+  size: number,
+  { budget, pushed, remaining }: { budget: number; pushed: number; remaining: number },
+): Given => {
   if (pane.locked || pane.collapsed) {
     return { collapsed: false, freed: 0 };
   }
@@ -64,8 +68,12 @@ const giveUp = (pane: SplitPane, size: number, remaining: number, budget: number
 
   const drop = size - pane.collapsedSize;
 
+  // The threshold is about how far the pointer went, the budget about what the growing side can take.
   const collapses =
-    pane.collapsible && remaining - spare >= pane.collapseThreshold && drop <= budget + EPSILON;
+    pane.collapsible &&
+    pushed - spare >= pane.collapseThreshold &&
+    drop >= spare &&
+    drop <= budget + EPSILON;
 
   return collapses ? { collapsed: true, freed: drop } : { collapsed: false, freed: spare };
 };
@@ -99,7 +107,8 @@ const resizeSplit = (
   const sizeOf = (index: number): number => sizes[index] ?? 0;
   const roomAt = (index: number): number => roomOf(panes[index], sizeOf(index), index === nearest);
   const capacity = growers.reduce((sum, index) => sum + roomAt(index), 0);
-  const wanted = Math.min(travelOf(nearestPane, sizeOf(nearest), delta), capacity);
+  const travel = travelOf(nearestPane, sizeOf(nearest), delta);
+  const wanted = Math.min(travel, capacity);
   const collapsed = [...unchanged.collapsed];
   const next = [...sizes];
   let freed = 0;
@@ -108,7 +117,11 @@ const resizeSplit = (
     const pane = panes[index];
 
     if (pane && wanted - freed > EPSILON) {
-      const given = giveUp(pane, sizeOf(index), wanted - freed, capacity - freed);
+      const given = giveUp(pane, sizeOf(index), {
+        budget: capacity - freed,
+        pushed: travel - freed,
+        remaining: wanted - freed,
+      });
 
       next[index] = sizeOf(index) - given.freed;
       collapsed[index] = pane.collapsed || given.collapsed;

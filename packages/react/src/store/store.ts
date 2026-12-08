@@ -12,7 +12,7 @@ import {
   undoHistory,
 } from "@dashfoo/core";
 import { warnOnce } from "@dashfoo/core/internal";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createStore, useStore } from "zustand";
 
 import type { PersistInput } from "./persistence";
@@ -135,6 +135,12 @@ const useDashfooStore = (options: UseDashfooStoreOptions): DashfooStore => {
     [historyStore, notify],
   );
 
+  const rendered = useRef(model);
+
+  useLayoutEffect(() => {
+    rendered.current = model;
+  });
+
   const dispatch = useCallback(
     (action: Action) => {
       const resolved = onAction ? onAction(action) : action;
@@ -144,14 +150,15 @@ const useDashfooStore = (options: UseDashfooStoreOptions): DashfooStore => {
       }
 
       if (controlled) {
-        notify(model, reducer(model, resolved), resolved);
+        // A gesture holds this function across renders: it reduces from the model on screen, not the one it closed over.
+        notify(rendered.current, reducer(rendered.current, resolved), resolved);
 
         return;
       }
 
       commit((current) => dispatchToHistory(current, resolved), resolved);
     },
-    [commit, controlled, model, notify, onAction],
+    [commit, controlled, notify, onAction],
   );
 
   const undo = useCallback(() => {

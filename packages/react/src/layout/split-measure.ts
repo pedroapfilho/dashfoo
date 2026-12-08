@@ -66,7 +66,8 @@ type MeasureOptions = {
   tabsetMinSize: number;
 };
 
-const dimensionContext = (group: HTMLElement, size: number): DimensionContext => {
+const dimensionContext = (group: HTMLElement, horizontal: boolean): DimensionContext => {
+  const size = horizontal ? group.offsetWidth : group.offsetHeight;
   const view = group.ownerDocument.defaultView;
   const root = group.ownerDocument.documentElement;
 
@@ -79,17 +80,18 @@ const dimensionContext = (group: HTMLElement, size: number): DimensionContext =>
   };
 };
 
-/** The size an expanded pane would collapse to: the one it declares, or its measured tab strip. */
+/** The size a pane has once collapsed: the one it declares, or its measured tab strip, `undefined` while that has no element. */
 const headerSizeOf = (
   child: LayoutChild,
   element: HTMLElement | undefined,
   context: DimensionContext,
-): number => {
+  vertical: boolean,
+): number | undefined => {
   if (child.type === "tabset" && child.collapsedSize) {
     return toPixels(child.collapsedSize, context);
   }
 
-  return (element && measureHeader(element, false)) ?? 0;
+  return element && measureHeader(element, vertical);
 };
 
 /** The declared threshold, or half the way between the minimum and the collapsed size. */
@@ -114,7 +116,7 @@ const measureSplit = (
     return (horizontal ? rect.width : rect.height) / scale;
   });
 
-  const context = dimensionContext(group, horizontal ? group.offsetWidth : group.offsetHeight);
+  const context = dimensionContext(group, horizontal);
   const collapsed = node.children.map((child) => collapsedIds.has(child.id));
 
   const declared = node.children.map((child) =>
@@ -133,7 +135,7 @@ const measureSplit = (
     const size = sizes[index] ?? 0;
     // A collapsed pane opens to its whole minimum: it has no share of the split to yield from.
     const min = (isCollapsed ? declared[index] : yielded[index]) ?? 0;
-    const header = isCollapsed ? size : headerSizeOf(child, elements[index], context);
+    const header = isCollapsed ? size : (headerSizeOf(child, elements[index], context, false) ?? 0);
 
     return {
       collapsed: isCollapsed,
@@ -222,8 +224,9 @@ const splitterValues = (measure: SplitMeasure, boundary: number): SplitterValues
 
 export {
   clearLayout,
+  dimensionContext,
+  headerSizeOf,
   isCollapsibleChild,
-  measureHeader,
   measureSplit,
   spaceForPanes,
   splitterValues,
