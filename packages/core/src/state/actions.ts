@@ -11,9 +11,12 @@ import {
 
 import { mutableNodeAttrsSchema } from "./node-attrs";
 
-const splitWeightsSchema = z.array(z.number());
-const splitSizesSchema = z.array(dimensionSchema.nullable());
-const splitCollapsedSchema = z.array(z.boolean().nullable());
+/** One child of the row, in order: its weight, and its definite `size` or collapsed state when those change. */
+const splitChildSchema = z.object({
+  collapsed: z.boolean().optional(),
+  size: dimensionSchema.optional(),
+  weight: z.number(),
+});
 
 const actionSchema = z.discriminatedUnion("type", [
   z.object({
@@ -45,14 +48,10 @@ const actionSchema = z.discriminatedUnion("type", [
   z.object({ name: z.string(), tabId: z.string(), type: z.literal("renameTab") }),
   z.object({ tabId: z.string(), type: z.literal("deleteTab") }),
   z.object({ tabsetId: z.string(), type: z.literal("deleteTabset") }),
-  // `sizes` and `collapsed` line up with `weights`: an entry sets that child's
-  // definite `size` or collapses or expands it, and `null` leaves it as it is.
   z.object({
-    collapsed: splitCollapsedSchema.optional(),
+    children: z.array(splitChildSchema),
     rowId: z.string(),
-    sizes: splitSizesSchema.optional(),
     type: z.literal("adjustSplit"),
-    weights: splitWeightsSchema,
   }),
   z.object({
     attrs: mutableNodeAttrsSchema,

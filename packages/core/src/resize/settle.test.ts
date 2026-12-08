@@ -40,10 +40,10 @@ describe("settleSplit", () => {
   test("weights keep the scale the row already used", () => {
     const node = row([leaf("a"), leaf("b")]);
 
-    expect(settleSplit(node, { collapsed: [false, false], sizes: [600, 400] }, context)).toEqual({
-      sizes: [null, null],
-      weights: [1.2, 0.8],
-    });
+    expect(settleSplit(node, { collapsed: [false, false], sizes: [600, 400] }, context)).toEqual([
+      { weight: 1.2 },
+      { weight: 0.8 },
+    ]);
   });
 
   test("a sized child is written back in its own unit and keeps its weight", () => {
@@ -51,19 +51,15 @@ describe("settleSplit", () => {
 
     expect(
       settleSplit(node, { collapsed: [false, false, false], sizes: [400, 300, 300] }, context),
-    ).toEqual({
-      sizes: [{ unit: "rem", value: 25 }, null, null],
-      weights: [1, 2, 2],
-    });
+    ).toEqual([{ size: { unit: "rem", value: 25 }, weight: 1 }, { weight: 2 }, { weight: 2 }]);
   });
 
   test("a collapsed child keeps the weight it expands back to", () => {
     const node = row([leaf("a", { weight: 2 }), leaf("b"), leaf("c", { collapsed: true })]);
 
     expect(
-      settleSplit(node, { collapsed: [false, false, true], sizes: [480, 480, 40] }, context)
-        .weights,
-    ).toEqual([1.5, 1.5, 1]);
+      settleSplit(node, { collapsed: [false, false, true], sizes: [480, 480, 40] }, context),
+    ).toEqual([{ weight: 1.5 }, { weight: 1.5 }, { weight: 1 }]);
   });
 });
 

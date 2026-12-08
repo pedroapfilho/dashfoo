@@ -161,7 +161,9 @@ describe("keyboard resizing", () => {
 
     fireEvent.keyDown(splitter(), { key: "ArrowRight" });
 
-    expect(actions).toEqual([{ rowId: "root", type: "adjustSplit", weights: [0.9008, 1.0992] }]);
+    expect(actions).toEqual([
+      { children: [{ weight: 0.9008 }, { weight: 1.0992 }], rowId: "root", type: "adjustSplit" },
+    ]);
   });
 
   test("an arrow of the other axis does nothing", () => {
@@ -177,7 +179,7 @@ describe("keyboard resizing", () => {
 
     fireEvent.keyDown(splitter(), { key: "ArrowLeft" });
 
-    expect(actions).toMatchObject([{ collapsed: [true, null], type: "adjustSplit" }]);
+    expect(actions).toMatchObject([{ children: [{ collapsed: true }, {}], type: "adjustSplit" }]);
   });
 
   test("an arrow opens a collapsed pane to its minimum", () => {
@@ -187,7 +189,7 @@ describe("keyboard resizing", () => {
 
     fireEvent.keyDown(splitter(), { key: "ArrowRight" });
 
-    expect(actions).toMatchObject([{ collapsed: [false, null], type: "adjustSplit" }]);
+    expect(actions).toMatchObject([{ children: [{ collapsed: false }, {}], type: "adjustSplit" }]);
   });
 
   test("an arrow leaves a snap line even when its step is shorter than the snap threshold", () => {
@@ -223,9 +225,9 @@ describe("keyboard resizing", () => {
     fireEvent.keyDown(splitter(), { key: "Home" });
     fireEvent.keyDown(splitter(), { key: "End" });
 
-    expect(actions.map((action) => "weights" in action && action.weights)).toEqual([
-      [0.2, 1.8],
-      [1.6, 0.4],
+    expect(actions).toMatchObject([
+      { children: [{ weight: 0.2 }, { weight: 1.8 }] },
+      { children: [{ weight: 1.6 }, { weight: 0.4 }] },
     ]);
   });
 
@@ -289,7 +291,9 @@ describe("pointer resizing", () => {
     fireEvent.pointerMove(splitter(), { buttons: 1, clientX: 520, pointerId: 1 });
     fireEvent.pointerUp(splitter(), { clientX: 550, pointerId: 1 });
 
-    expect(actions).toEqual([{ rowId: "root", type: "adjustSplit", weights: [1.1, 0.9] }]);
+    expect(actions).toEqual([
+      { children: [{ weight: 1.1 }, { weight: 0.9 }], rowId: "root", type: "adjustSplit" },
+    ]);
     expect(pane("a").style.getPropertyValue("flex-grow")).toBe("");
     expect(
       Number(pane("a").style.getPropertyValue("--dashfoo-pane-grow")) /
@@ -330,7 +334,9 @@ describe("pointer resizing", () => {
     drag(400, 550, false);
     fireEvent.pointerCancel(splitter(), { pointerId: 1 });
 
-    expect(actions).toEqual([{ rowId: "root", type: "adjustSplit", weights: [1.1, 0.9] }]);
+    expect(actions).toEqual([
+      { children: [{ weight: 1.1 }, { weight: 0.9 }], rowId: "root", type: "adjustSplit" },
+    ]);
     expect(pane("a").style.getPropertyValue("flex-grow")).toBe("");
   });
 
@@ -341,7 +347,9 @@ describe("pointer resizing", () => {
     fireEvent.pointerMove(splitter(), { buttons: 0, clientX: 700, pointerId: 1 });
     fireEvent.pointerMove(splitter(), { buttons: 1, clientX: 800, pointerId: 1 });
 
-    expect(actions).toEqual([{ rowId: "root", type: "adjustSplit", weights: [1.1, 0.9] }]);
+    expect(actions).toEqual([
+      { children: [{ weight: 1.1 }, { weight: 0.9 }], rowId: "root", type: "adjustSplit" },
+    ]);
   });
 
   test("past a limit the splitter says which way the pointer overshot", async () => {
@@ -467,10 +475,9 @@ describe("pointer resizing", () => {
 
     expect(actions).toEqual([
       {
+        children: [{ size: { unit: "px", value: 460 }, weight: 1 }, { weight: 1 }],
         rowId: "root",
-        sizes: [{ unit: "px", value: 460 }, null],
         type: "adjustSplit",
-        weights: [1, 1],
       },
     ]);
   });
@@ -481,7 +488,11 @@ describe("pointer resizing", () => {
     drag(400, 950);
 
     expect(actions).toEqual([
-      { collapsed: [null, true], rowId: "root", type: "adjustSplit", weights: [1, 1] },
+      {
+        children: [{ weight: 1 }, { collapsed: true, weight: 1 }],
+        rowId: "root",
+        type: "adjustSplit",
+      },
     ]);
   });
 
@@ -503,10 +514,9 @@ describe("pointer resizing", () => {
 
     expect(actions).toEqual([
       {
-        collapsed: [null, true, null],
+        children: [{ weight: 1.3 }, { collapsed: true, weight: 1 }, { weight: 0.7 }],
         rowId: "root",
         type: "adjustSplit",
-        weights: [1.3, 1, 0.7],
       },
     ]);
   });
@@ -523,7 +533,13 @@ describe("pointer resizing", () => {
     assert(first, "the first splitter is not rendered");
     fireEvent.doubleClick(first);
 
-    expect(actions).toEqual([{ rowId: "root", type: "adjustSplit", weights: [0.66, 0.84, 1.5] }]);
+    expect(actions).toEqual([
+      {
+        children: [{ weight: 0.66 }, { weight: 0.84 }, { weight: 1.5 }],
+        rowId: "root",
+        type: "adjustSplit",
+      },
+    ]);
   });
 
   test("a double click beside a collapsed pane does nothing", () => {
@@ -546,7 +562,9 @@ describe("pointer resizing", () => {
     fireEvent.pointerUp(splitter(), { clientX: 480, pointerId: 1 });
 
     expect(splitter().style.getPropertyValue("--dashfoo-splitter-offset")).toBe("");
-    expect(actions).toEqual([{ rowId: "root", type: "adjustSplit", weights: [0.96, 1.04] }]);
+    expect(actions).toEqual([
+      { children: [{ weight: 0.96 }, { weight: 1.04 }], rowId: "root", type: "adjustSplit" },
+    ]);
   });
 
   test("a double click shares the space of the two panes evenly", () => {
@@ -554,6 +572,8 @@ describe("pointer resizing", () => {
 
     fireEvent.doubleClick(splitter());
 
-    expect(actions).toEqual([{ rowId: "root", type: "adjustSplit", weights: [2.5, 2.5] }]);
+    expect(actions).toEqual([
+      { children: [{ weight: 2.5 }, { weight: 2.5 }], rowId: "root", type: "adjustSplit" },
+    ]);
   });
 });

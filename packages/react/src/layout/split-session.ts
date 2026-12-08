@@ -115,27 +115,19 @@ const commitLayout = (
     return;
   }
 
-  const { sizes, weights } = settleSplit(node, layout, measure.context);
-
-  const collapsed = layout.collapsed.map((value, index) =>
-    value === measure.layout.collapsed[index] ? null : value,
+  const children: Extract<Action, { type: "adjustSplit" }>["children"] = settleSplit(
+    node,
+    layout,
+    measure.context,
   );
 
-  const action: Extract<Action, { type: "adjustSplit" }> = {
-    rowId: node.id,
-    type: "adjustSplit",
-    weights,
-  };
-
-  if (sizes.some((size) => size !== null)) {
-    action.sizes = sizes;
+  for (const [index, child] of children.entries()) {
+    if (layout.collapsed[index] !== measure.layout.collapsed[index]) {
+      child.collapsed = layout.collapsed[index] === true;
+    }
   }
 
-  if (collapsed.some((value) => value !== null)) {
-    action.collapsed = collapsed;
-  }
-
-  dispatch(action);
+  dispatch({ children, rowId: node.id, type: "adjustSplit" });
 };
 
 /**

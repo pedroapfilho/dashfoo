@@ -6,7 +6,8 @@ import type { DimensionContext } from "./dimension";
 import { fromPixels } from "./dimension";
 import type { SplitLayout, SplitPane } from "./split";
 
-type SplitCommit = { sizes: Array<Dimension | null>; weights: Array<number> };
+/** One entry per child of the row, in order: what `adjustSplit` takes as `children`. */
+type SplitCommit = Array<{ size?: Dimension; weight: number }>;
 
 const WEIGHT_PRECISION = 1e4;
 const SNAP_EPSILON = 0.01;
@@ -32,18 +33,17 @@ const settleSplit = (row: RowNode, layout: SplitLayout, context: DimensionContex
 
   const scale = pixelTotal > 0 && weightTotal > 0 ? weightTotal / pixelTotal : 1;
 
-  return {
-    sizes: row.children.map((child, index) =>
-      child.size === undefined || layout.collapsed[index] === true
-        ? null
-        : fromPixels(layout.sizes[index] ?? 0, child.size.unit, context),
-    ),
-    weights: row.children.map((child, index) =>
-      shares(index)
-        ? Math.round((layout.sizes[index] ?? 0) * scale * WEIGHT_PRECISION) / WEIGHT_PRECISION
-        : child.weight,
-    ),
-  };
+  return row.children.map((child, index) => {
+    const pixels = layout.sizes[index] ?? 0;
+
+    if (layout.collapsed[index] === true) {
+      return { weight: child.weight };
+    }
+
+    return child.size
+      ? { size: fromPixels(pixels, child.size.unit, context), weight: child.weight }
+      : { weight: Math.round(pixels * scale * WEIGHT_PRECISION) / WEIGHT_PRECISION };
+  });
 };
 
 type SnappedLayout = { layout: SplitLayout; snapped: boolean };

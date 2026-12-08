@@ -107,30 +107,30 @@ Every mutation is one immutable, discriminated `Action`. The reducer is exhausti
 over the union; an unhandled case throws at runtime via `assertNever`. Validate
 untrusted payloads against `actionSchema` before dispatch.
 
-| `action.type`            | Effect                                                                  |
-| ------------------------ | ----------------------------------------------------------------------- |
-| `addNode`                | Insert a tab at a `DockLocation` (center / split-\*)                    |
-| `moveNode`               | Remove a tab by `sourceId`, re-insert it at a dock target               |
-| `moveTabset`             | Remove a tabset by `sourceId`, re-dock it whole at a dock target        |
-| `selectTab`              | Set a tabset's `selected` index                                         |
-| `setActiveTabset`        | Mark the focused tabset                                                 |
-| `setMaximizedTabset`     | Maximize one tabset (or clear with `null`)                              |
-| `setTabsetCollapsed`     | Collapse a `collapsible` tabset to its strip, or expand it              |
-| `renameTab`              | Change a tab's `name`                                                   |
-| `deleteTab`              | Remove a tab                                                            |
-| `deleteTabset`           | Remove a whole tabset                                                   |
-| `adjustSplit`            | Set a row's children: `weights`, and optionally `sizes` and `collapsed` |
-| `floatTab`               | Float a tab out into a new floating panel                               |
-| `floatTabset`            | Float a whole tabset (with its tabs) into a new floating panel          |
-| `dockFloat`              | Dock a float back as its own panel (or `center`-merge its tabs)         |
-| `moveFloat`              | Update a floating panel's stored rect (drag/resize)                     |
-| `setFloatMinimized`      | Collapse a float to a chip, or restore it                               |
-| `renameFloat`            | Rename a floating panel's window title                                  |
-| `tearOff`                | Remove a tab or tabset released outside the window                      |
-| `transferOut`            | Remove a tab or tabset dropped into another layout of a drag group      |
-| `transferIn`             | Insert a tab or tabset dragged in from another layout                   |
-| `updateNodeAttributes`   | Patch mutable attrs on a tab / tabset / row                             |
-| `updateGlobalAttributes` | Patch the `global` block                                                |
+| `action.type`            | Effect                                                                 |
+| ------------------------ | ---------------------------------------------------------------------- |
+| `addNode`                | Insert a tab at a `DockLocation` (center / split-\*)                   |
+| `moveNode`               | Remove a tab by `sourceId`, re-insert it at a dock target              |
+| `moveTabset`             | Remove a tabset by `sourceId`, re-dock it whole at a dock target       |
+| `selectTab`              | Set a tabset's `selected` index                                        |
+| `setActiveTabset`        | Mark the focused tabset                                                |
+| `setMaximizedTabset`     | Maximize one tabset (or clear with `null`)                             |
+| `setTabsetCollapsed`     | Collapse a `collapsible` tabset to its strip, or expand it             |
+| `renameTab`              | Change a tab's `name`                                                  |
+| `deleteTab`              | Remove a tab                                                           |
+| `deleteTabset`           | Remove a whole tabset                                                  |
+| `adjustSplit`            | Set a row's children: each `weight`, optionally `size` and `collapsed` |
+| `floatTab`               | Float a tab out into a new floating panel                              |
+| `floatTabset`            | Float a whole tabset (with its tabs) into a new floating panel         |
+| `dockFloat`              | Dock a float back as its own panel (or `center`-merge its tabs)        |
+| `moveFloat`              | Update a floating panel's stored rect (drag/resize)                    |
+| `setFloatMinimized`      | Collapse a float to a chip, or restore it                              |
+| `renameFloat`            | Rename a floating panel's window title                                 |
+| `tearOff`                | Remove a tab or tabset released outside the window                     |
+| `transferOut`            | Remove a tab or tabset dropped into another layout of a drag group     |
+| `transferIn`             | Insert a tab or tabset dragged in from another layout                  |
+| `updateNodeAttributes`   | Patch mutable attrs on a tab / tabset / row                            |
+| `updateGlobalAttributes` | Patch the `global` block                                               |
 
 The `DockLocation` union is `center` and
 `split-top`/`split-bottom`/`split-left`/`split-right`. A `center` drop
@@ -401,13 +401,13 @@ const panes = [
 const layout = resizeSplit(panes, [240, 760], 0, 80); // { sizes: [320, 680], collapsed: [false, false] }
 
 // Back into the model's terms: weights on the row's own scale, sized nodes in their own unit.
-const { weights, sizes } = settleSplit(rowNode, layout, context);
+const children = settleSplit(rowNode, layout, context); // [{ weight: 0.64 }, { weight: 1.36 }]
 ```
 
 | Function        | Signature                                        | Does                                                                                                                                                                    |
 | --------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `resizeSplit`   | `(panes, sizes, boundary, delta) => SplitLayout` | Moves one boundary. Space moves nearest pane first, stops at `min` / `max`, skips `locked` panes, and collapses or expands past the threshold. The total never changes. |
-| `settleSplit`   | `(row, layout, context) => { weights, sizes }`   | The payload of an `adjustSplit` for a measured layout.                                                                                                                  |
+| `settleSplit`   | `(row, layout, context) => SplitCommit`          | The `children` of an `adjustSplit` for a measured layout.                                                                                                               |
 | `collapseToFit` | `(panes, available) => Set<string>`              | Which collapsible panes to show collapsed so the minimums fit, last first, always leaving one expanded.                                                                 |
 | `yieldMinimums` | `(minimums, available) => Array<number>`         | Minimums scaled down in proportion when a split is too small for them.                                                                                                  |
 | `toPixels`      | `(dimension, context) => number`                 | A `Dimension` in pixels; `context` is the split size, font sizes and viewport it resolves against.                                                                      |

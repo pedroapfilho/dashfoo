@@ -299,7 +299,7 @@ Two props shape the gesture:
 
 `onModelChange` is the committed counterpart of `onResize`. Imperatively,
 `ref.current.resize(nodeId, "30%")` gives a node a definite size, and
-`dispatch({ type: "adjustSplit", rowId, weights, sizes?, collapsed? })` sets a whole split.
+`dispatch({ type: "adjustSplit", rowId, children: [{ weight, size?, collapsed? }] })` sets a whole split.
 
 The splitter's hit area is `--dashfoo-splitter-hit` wide and centred on it:
 `10px` by default and `20px` under `@media (pointer: coarse)`. Set the variable

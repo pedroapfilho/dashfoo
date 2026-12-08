@@ -10,7 +10,7 @@ New in `@dashfoo/core`:
 
 - Rows and tabsets take `size` (a definite length that holds when the split resizes) and `enableResize` (`false` locks the node). Tabsets take `collapsedSize` and `collapseThreshold`. `updateNodeAttributes` accepts all four.
 - The builders take a number of pixels or a CSS length string for every length: `tabset(tabs, { size: "18rem", min: 160 })`. `toDimension` is that conversion on its own.
-- `adjustSplit` takes optional `sizes` and `collapsed` arrays beside `weights`, setting the definite size of the children it names and collapsing or expanding them in the same step.
+- Breaking: `adjustSplit` takes `children`, one `{ weight, size?, collapsed? }` per child of the row, where it took a `weights` array. It sets each child's weight, its definite size, and collapses or expands it in the same step.
 - The resize math is public: `resizeSplit`, `settleSplit`, `collapseToFit`, `yieldMinimums`, `toPixels`, `fromPixels`, `toCssLength`, with the types `SplitPane`, `SplitLayout`, `SplitCommit`, `FitPane`, `DimensionContext`.
 
 New in `@dashfoo/react`:

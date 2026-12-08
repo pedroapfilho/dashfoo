@@ -54,18 +54,18 @@ type AdjustSplit = Extract<Action, { type: "adjustSplit" }>;
  */
 const adjustSplit = (row: RowNode, action: AdjustSplit): void => {
   for (const [index, child] of row.children.entries()) {
-    const size = action.sizes?.at(index);
+    const change = action.children.at(index);
 
-    child.weight = action.weights.at(index) ?? child.weight;
+    child.weight = change?.weight ?? child.weight;
 
-    if (size) {
-      child.size = size;
+    if (change?.size) {
+      child.size = change.size;
     }
   }
 
   const named = (collapsed: boolean): Array<TabsetNode> =>
     row.children.flatMap((child, index) =>
-      child.type === "tabset" && action.collapsed?.at(index) === collapsed ? [child] : [],
+      child.type === "tabset" && action.children.at(index)?.collapsed === collapsed ? [child] : [],
     );
 
   for (const tabset of named(false)) {
