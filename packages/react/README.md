@@ -275,17 +275,20 @@ share of the split in `aria-valuenow`, with the reachable limits in
 `aria-valuemin` / `aria-valuemax`. The server renders an estimate from the
 weights; the focused splitter carries the measured values.
 
-| Input                         | Effect                                                                                                                          |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Drag                          | Resizes, pushing through panes at their limits. The model changes on release.                                                   |
-| Drag where two splitters meet | Resizes both splits.                                                                                                            |
-| Double click                  | Shares the space of the two panes beside it evenly. Only those two move, and it does nothing beside a collapsed or locked pane. |
-| Arrow keys                    | Move the boundary 5% of the split per press (left/right or up/down, by orientation).                                            |
-| `Home` / `End`                | Take the boundary as far as the panes allow. A collapsible pane collapses at the limit.                                         |
-| `Enter`                       | Collapses or expands the pane before the splitter, the one `aria-controls` names, when it is collapsible.                       |
+| Input                         | Effect                                                                                                                                                                           |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Drag                          | Resizes, pushing through panes at their limits. The model changes on release.                                                                                                    |
+| Drag where two splitters meet | Resizes both splits.                                                                                                                                                             |
+| Double click                  | Shares the space of the two panes beside it evenly. Only those two move, and it does nothing beside a collapsed or locked pane.                                                  |
+| Arrow keys                    | Move the boundary 5% of the split per press (left/right or up/down, by orientation). A collapsible pane at its minimum collapses, and a collapsed one opens, on the first press. |
+| `F6` / `Shift+F6`             | Move focus to the next or previous splitter of the same split.                                                                                                                   |
+| `Home` / `End`                | Take the boundary as far as the panes allow. A collapsible pane collapses at the limit.                                                                                          |
+| `Enter`                       | Collapses or expands the pane before the splitter, the one `aria-controls` names, when it is collapsible.                                                                        |
 
 Horizontal splits follow the writing direction, so right-to-left layouts resize
-the way they read.
+the way they read. A drag always ends with what its last frame showed: a
+`pointercancel` or a release the page never saw commits that layout instead of
+reverting it.
 
 Two props shape the gesture:
 
@@ -569,44 +572,44 @@ Every styleable element carries a `data-dashfoo` attribute. Selectors are stable
 target them in your stylesheet. The required `@dashfoo/react/styles.css` owns
 structure and consumes runtime geometry through CSS custom properties.
 
-| `data-dashfoo` value | Element    | Notes                                                                                                                                           |
-| -------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `layout`             | root `div` | The outer container. `display: flex` over the full parent.                                                                                      |
-| `row`                | `div`      | A split. `data-orientation` is the node's; `data-dashfoo-resizing` while one of its splitters is in use.                                        |
-| `pane`               | `div`      | One child of a split, holding a tabset or a nested row. Carries `data-node-id`; `data-collapsed` while collapsed.                               |
-| `layout-empty`       | `div`      | Fills a layout with no tabsets left and takes the drop that seeds its first one.                                                                |
-| `splitter`           | `div`      | `role="separator"`, the resize handle between two panes. `data-disabled` when it cannot resize; `data-dashfoo-crossing` while dragging two.     |
-| `tabset`             | `div`      | A tabbed region. Carries `data-tabset-id`, `data-dragging-source`, `data-tab-location`, `data-collapsed` and `data-collapsed-to-fit`.           |
-| `tabstrip`           | `div`      | The strip row: tablist plus a trailing toolbar slot.                                                                                            |
-| `tablist`            | `div`      | The scrolling viewport around the tabs. An inner `span` carries `role="tablist"` and owns the tabs through `aria-owns`.                         |
-| `tab-item`           | `span`     | Wraps one tab's button and its close button. `data-dragging` while dragged.                                                                     |
-| `tab`                | `button`   | `role="tab"`. Carries `aria-selected` and `data-tab-id`.                                                                                        |
-| `tab-close`          | `button`   | Per-tab close. `aria-label="Close <name>"`.                                                                                                     |
-| `tab-rename`         | `input`    | Inline rename editor, shown during a rename.                                                                                                    |
-| `tabset-toolbar`     | `div`      | Trailing controls in the strip: overflow menu, grip, custom toolbar slot, pop-out, maximize.                                                    |
-| `tab-overflow-root`  | `div`      | Wraps the overflow trigger and its menu; rendered when tabs don't fit the strip.                                                                |
-| `tab-overflow`       | `button`   | Overflow menu trigger. `aria-label="More tabs"`.                                                                                                |
-| `tab-overflow-menu`  | `div`      | `role="menu"`, lists the hidden tabs while open.                                                                                                |
-| `tab-overflow-item`  | `button`   | `role="menuitem"`, one hidden tab; selecting it activates the tab.                                                                              |
-| `tabset-grip`        | `button`   | Drags the whole tabset. `aria-label="Move tabset"`; shown when the tabset can be dragged whole, is not maximized and is not a float's only tab. |
-| `tabset-float`       | `button`   | Floats the tabset into a movable overlay. `aria-label="Float panel"`; shown when `floatable` is on and not maximized.                           |
-| `tabset-maximize`    | `button`   | Maximize/restore toggle. `aria-pressed` reflects state.                                                                                         |
-| `tabcontent`         | `div`      | `role="tabpanel"`, the active tab's content (or empty when none).                                                                               |
-| `float-overlay`      | `div`      | The `pointer-events: none` overlay covering the layout; holds the floats. Always rendered, so a new float opens in its coordinates.             |
-| `float`              | `div`      | A floating panel's elevated frame. `display: flex; flex-direction: column`, positioned absolutely.                                              |
-| `float-titlebar`     | `div`      | The float's drag handle / title bar (grip + title + dock control). `data-editable` while the layout is editable; `cursor: default` without it.  |
-| `float-grip`         | `span`     | Drag-affordance dots in the title bar (decorative, `aria-hidden`).                                                                              |
-| `float-title`        | `span`     | The float's window title (its own name); double-click to rename. `aria-hidden` grip precedes it.                                                |
-| `float-rename`       | `input`    | The inline title editor, shown while renaming. `aria-label="Rename <name>"`.                                                                    |
-| `float-minimize`     | `button`   | Collapses the float to a chip. `aria-label="Minimize panel"`.                                                                                   |
-| `float-dock`         | `button`   | Docks the panel back into the main layout. `aria-label="Dock panel back into the main layout"`.                                                 |
-| `float-body`         | `div`      | The float's content area; holds the panel's layout.                                                                                             |
-| `float-resize`       | `div`      | An edge/corner resize handle (eight in total); `data-edge` is the direction.                                                                    |
-| `float-chip`         | `button`   | A minimized float: a rounded chip you click (or drag) to restore. Clamped on screen by `--dashfoo-chip-width` / `--dashfoo-chip-height`.        |
-| `float-chip-label`   | `span`     | The chip's panel title.                                                                                                                         |
-| `dock-indicator`     | `div`      | The drop preview: insertion line, zone or edge pane. One per drag; `data-idle` off any target. `pointer-events: none`.                          |
-| `drag-preview`       | `div`      | The chip that follows the pointer during a drag, showing the dragged label. `pointer-events: none`; `data-tear-off` outside the window.         |
-| `icon`               | `svg`      | The built-in close, grip, maximize, float, minimize, dock and overflow icons. `aria-hidden`, `pointer-events: none`.                            |
+| `data-dashfoo` value | Element    | Notes                                                                                                                                                                                                                               |
+| -------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `layout`             | root `div` | The outer container. `display: flex` over the full parent.                                                                                                                                                                          |
+| `row`                | `div`      | A split. `data-orientation` is the node's; `data-dashfoo-resizing` while one of its splitters is in use.                                                                                                                            |
+| `pane`               | `div`      | One child of a split, holding a tabset or a nested row. Carries `data-node-id`; `data-collapsed` while collapsed.                                                                                                                   |
+| `layout-empty`       | `div`      | Fills a layout with no tabsets left and takes the drop that seeds its first one.                                                                                                                                                    |
+| `splitter`           | `div`      | `role="separator"`, the resize handle between two panes. `data-disabled` when it cannot resize; `data-dashfoo-crossing` while dragging two; `data-dashfoo-limit` (`left`, `right`, `up`, `down`) while the pointer is past a limit. |
+| `tabset`             | `div`      | A tabbed region. Carries `data-tabset-id`, `data-dragging-source`, `data-tab-location`, `data-collapsed` and `data-collapsed-to-fit`.                                                                                               |
+| `tabstrip`           | `div`      | The strip row: tablist plus a trailing toolbar slot.                                                                                                                                                                                |
+| `tablist`            | `div`      | The scrolling viewport around the tabs. An inner `span` carries `role="tablist"` and owns the tabs through `aria-owns`.                                                                                                             |
+| `tab-item`           | `span`     | Wraps one tab's button and its close button. `data-dragging` while dragged.                                                                                                                                                         |
+| `tab`                | `button`   | `role="tab"`. Carries `aria-selected` and `data-tab-id`.                                                                                                                                                                            |
+| `tab-close`          | `button`   | Per-tab close. `aria-label="Close <name>"`.                                                                                                                                                                                         |
+| `tab-rename`         | `input`    | Inline rename editor, shown during a rename.                                                                                                                                                                                        |
+| `tabset-toolbar`     | `div`      | Trailing controls in the strip: overflow menu, grip, custom toolbar slot, pop-out, maximize.                                                                                                                                        |
+| `tab-overflow-root`  | `div`      | Wraps the overflow trigger and its menu; rendered when tabs don't fit the strip.                                                                                                                                                    |
+| `tab-overflow`       | `button`   | Overflow menu trigger. `aria-label="More tabs"`.                                                                                                                                                                                    |
+| `tab-overflow-menu`  | `div`      | `role="menu"`, lists the hidden tabs while open.                                                                                                                                                                                    |
+| `tab-overflow-item`  | `button`   | `role="menuitem"`, one hidden tab; selecting it activates the tab.                                                                                                                                                                  |
+| `tabset-grip`        | `button`   | Drags the whole tabset. `aria-label="Move tabset"`; shown when the tabset can be dragged whole, is not maximized and is not a float's only tab.                                                                                     |
+| `tabset-float`       | `button`   | Floats the tabset into a movable overlay. `aria-label="Float panel"`; shown when `floatable` is on and not maximized.                                                                                                               |
+| `tabset-maximize`    | `button`   | Maximize/restore toggle. `aria-pressed` reflects state.                                                                                                                                                                             |
+| `tabcontent`         | `div`      | `role="tabpanel"`, the active tab's content (or empty when none).                                                                                                                                                                   |
+| `float-overlay`      | `div`      | The `pointer-events: none` overlay covering the layout; holds the floats. Always rendered, so a new float opens in its coordinates.                                                                                                 |
+| `float`              | `div`      | A floating panel's elevated frame. `display: flex; flex-direction: column`, positioned absolutely.                                                                                                                                  |
+| `float-titlebar`     | `div`      | The float's drag handle / title bar (grip + title + dock control). `data-editable` while the layout is editable; `cursor: default` without it.                                                                                      |
+| `float-grip`         | `span`     | Drag-affordance dots in the title bar (decorative, `aria-hidden`).                                                                                                                                                                  |
+| `float-title`        | `span`     | The float's window title (its own name); double-click to rename. `aria-hidden` grip precedes it.                                                                                                                                    |
+| `float-rename`       | `input`    | The inline title editor, shown while renaming. `aria-label="Rename <name>"`.                                                                                                                                                        |
+| `float-minimize`     | `button`   | Collapses the float to a chip. `aria-label="Minimize panel"`.                                                                                                                                                                       |
+| `float-dock`         | `button`   | Docks the panel back into the main layout. `aria-label="Dock panel back into the main layout"`.                                                                                                                                     |
+| `float-body`         | `div`      | The float's content area; holds the panel's layout.                                                                                                                                                                                 |
+| `float-resize`       | `div`      | An edge/corner resize handle (eight in total); `data-edge` is the direction.                                                                                                                                                        |
+| `float-chip`         | `button`   | A minimized float: a rounded chip you click (or drag) to restore. Clamped on screen by `--dashfoo-chip-width` / `--dashfoo-chip-height`.                                                                                            |
+| `float-chip-label`   | `span`     | The chip's panel title.                                                                                                                                                                                                             |
+| `dock-indicator`     | `div`      | The drop preview: insertion line, zone or edge pane. One per drag; `data-idle` off any target. `pointer-events: none`.                                                                                                              |
+| `drag-preview`       | `div`      | The chip that follows the pointer during a drag, showing the dragged label. `pointer-events: none`; `data-tear-off` outside the window.                                                                                             |
+| `icon`               | `svg`      | The built-in close, grip, maximize, float, minimize, dock and overflow icons. `aria-hidden`, `pointer-events: none`.                                                                                                                |
 
 The `splitter` carries an `aria-orientation` of `vertical` (between side-by-side
 panes) or `horizontal` (between stacked ones). `styles.css` gives it no size, so

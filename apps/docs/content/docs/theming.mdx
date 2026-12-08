@@ -321,6 +321,7 @@ direction from the attribute rather than from the parent row.
 | `[data-dashfoo="splitter"][aria-orientation="horizontal"]` | Splitter between stacked panels (drag up/down).                                                                                                                                                 |
 | `[data-dashfoo="splitter"][data-disabled]`                 | Splitter in a non-resizable layout (`resizableSplits` / `editable` off) or beside a pane with `enableResize: false`. The theme keeps its gutter size but hides the grab pill and resize cursor. |
 | `[data-dashfoo="splitter"][data-dashfoo-crossing]`         | The splitter being dragged where it meets one of the other axis, so both splits move. `styles.css` gives it `cursor: move`.                                                                     |
+| `[data-dashfoo="splitter"][data-dashfoo-limit]`            | The splitter while the pointer is past where it can go: `left`, `right`, `up` or `down`, the way it overshot. `styles.css` points the cursor the only way the splitter can still move.          |
 | `[data-dashfoo="row"][data-dashfoo-resizing]`              | The split while one of its splitters is dragged or stepped. Use it to switch off transitions during a drag.                                                                                     |
 
 The handle is invisible by default. The theme gives it a wide hit area with the

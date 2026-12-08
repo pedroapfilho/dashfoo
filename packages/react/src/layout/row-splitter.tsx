@@ -8,7 +8,13 @@ import { PART } from "../lib/parts";
 
 import type { SplitterValues } from "./split-measure";
 import type { SplitterControl } from "./split-pointer";
-import { equalizeSplit, registerSplitter, startSplitDrag, stepSplit } from "./split-pointer";
+import {
+  cycleSplitter,
+  equalizeSplit,
+  registerSplitter,
+  startSplitDrag,
+  stepSplit,
+} from "./split-pointer";
 
 type RowSplitterProps = {
   control: SplitterControl;
@@ -92,7 +98,7 @@ const RowSplitter = ({
   const measured = useMeasuredValues(control);
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>): void => {
-    if (event.button === 0 && !disabled) {
+    if (event.button === 0 && !disabled && !event.defaultPrevented) {
       startSplitDrag(event.currentTarget, event.nativeEvent);
     }
   };
@@ -106,7 +112,9 @@ const RowSplitter = ({
       event.preventDefault();
       onToggleCollapse();
     } else if (
-      stepSplit(event.currentTarget, event.key, extentOf(event.currentTarget, orientation))
+      event.key === "F6"
+        ? cycleSplitter(event.currentTarget, event.shiftKey)
+        : stepSplit(event.currentTarget, event.key, extentOf(event.currentTarget, orientation))
     ) {
       event.preventDefault();
     }

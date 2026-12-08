@@ -132,11 +132,15 @@ that has focus, the one assistive technology reads, reports the measured value
 and the limits `Home` and `End` would reach, and goes back to the estimate on
 blur.
 
-- **Keyboard**: arrows move the boundary 5% of the split. `Home` and `End` take
-  it as far as the panes allow, which collapses a collapsible pane at the
-  limit, as the APG window-splitter pattern and rrp both do. `Enter` collapses
-  or expands the pane before the splitter, the one `aria-controls` names. Each
-  key press is one committed action, so undo steps match key presses.
+- **Keyboard**: arrows move the boundary 5% of the split. An arrow ignores the
+  drag threshold, as rrp's does: a pane at its minimum collapses and a
+  collapsed one opens on the first press, where a 5% step would otherwise fall
+  short of the threshold and do nothing. `Home` and `End` take the boundary as
+  far as the panes allow, which collapses a collapsible pane at the limit, as
+  the APG window-splitter pattern and rrp both do. `Enter` collapses or expands
+  the pane before the splitter, the one `aria-controls` names. `F6` and
+  `Shift+F6` move focus between the splitters of a split. Each key press is one
+  committed action, so undo steps match key presses.
 - **Double click** shares the space of the two panes beside the splitter
   evenly. Only those two move: nothing is pushed, collapsed or snapped, and it
   does nothing beside a collapsed or locked pane. rrp resets to `defaultSize`
@@ -148,11 +152,22 @@ blur.
 - **Crossings**: a press within the hit area of a splitter of the other axis
   starts both sessions, so dragging a corner or a T moves two splits.
 - **Cursor**: pointer capture keeps the events and the splitter's own CSS
-  cursor wherever the pointer goes. No global stylesheet is injected.
+  cursor wherever the pointer goes. No global stylesheet is injected. Past a
+  limit the splitter carries `data-dashfoo-limit` (`left`, `right`, `up`,
+  `down`: the way the pointer overshot) and `styles.css` points the cursor the
+  only way it can still go, as rrp does.
+- **How a gesture ends**: always with what the last frame showed. A
+  `pointercancel`, a lost capture, or a move with no button held (the release
+  happened behind a native dialog or a context menu) commits that layout
+  instead of reverting it, which is what rrp settled on: the position of those
+  events means nothing, and snapping the panes back is the surprise. A split
+  that is mid-gesture takes no second one.
 - **Right to left**: a horizontal split read right to left flips the delta.
 - **Preview**: `resizePreview="splitter"` moves only the splitter (a
   `transform`, so no layout at all during the drag) and resizes on release.
-- **Snap**: the existing snap grid runs on the same per-frame result.
+- **Snap**: the existing snap grid runs on the same per-frame result. A key
+  press never gets stuck on a line: an arrow step shorter than the snap
+  threshold moves unsnapped, and `Home` / `End` go to the limit itself.
 
 ### API
 
@@ -219,41 +234,47 @@ engine that replaces it adds about 3.6 kB gzip across `@dashfoo/react` and
 
 Resize engine:
 
-| rrp                                                 | dashfoo                                                                |
-| --------------------------------------------------- | ---------------------------------------------------------------------- |
-| horizontal / vertical, nested groups                | had: `RowNode.orientation`, nested rows                                |
-| `defaultLayout`, `defaultSize`                      | the model: `weight`, and now `size`                                    |
-| units (px, %, em, rem, vh, vw)                      | had for `min` / `max`; now also `size`, `collapsedSize`, threshold     |
-| `collapsible`                                       | had                                                                    |
-| `collapsedSize`, `collapsedThreshold`               | added: `collapsedSize`, `collapseThreshold`                            |
-| `groupResizeBehavior`                               | added: follows from the unit of `size`, while the split has room       |
-| panel `disabled`                                    | added: `enableResize: false`                                           |
-| group `disabled`                                    | had: `resizableSplits`, `editable`, `global.enableSplitResize`         |
-| conditional panels                                  | had: the tree is the model                                             |
-| `onLayoutChange` (live)                             | added: `onResize`                                                      |
-| `onLayoutChanged` (commit)                          | had: `onModelChange(model, action)`                                    |
-| `role="separator"` + ARIA values                    | added, owned                                                           |
-| keyboard: arrows, Home, End, Enter                  | added                                                                  |
-| double-click reset                                  | added, as "share evenly" between the two panes: no preferred size yet  |
-| `resizeTargetMinimumSize` coarse / fine             | added: `--dashfoo-splitter-hit` in CSS                                 |
-| intersecting separators                             | added                                                                  |
-| `resizePreviewMode`                                 | added: `resizePreview`                                                 |
-| cursor during drag                                  | added: pointer capture                                                 |
-| right to left                                       | added                                                                  |
-| `data-resizing`                                     | added: `data-dashfoo-resizing` on the row                              |
-| persistence (`useDefaultLayout`)                    | had: `persist` adapters                                                |
-| no flash on SSR                                     | added: sizes are in the server HTML                                    |
-| imperative `collapse` / `expand` / `resize`         | had `collapseTabset` / `expandTabset`; added `resize`                  |
-| imperative `getLayout` / `setLayout`                | had: `getModel()` / `dispatch({ type: "adjustSplit" })`                |
-| `meta.isUserInteraction`, `requestedLayout`         | skipped: nothing is measured into the model, so there is no other kind |
-| `disableCursor`                                     | skipped: the cursor is one CSS rule, override it                       |
-| `SeparatorOverlay`, per-separator `preview`         | skipped: the real splitter moves, style `[data-dashfoo-resizing]`      |
-| `disableDoubleClick`                                | skipped: no request for it yet                                         |
-| `snapBehavior`, per-panel `snapSizes`               | skipped: dashfoo snaps to a row grid (`snap`), on drag                 |
-| per-panel `onResize`, `getSize()`, `useIsResizing`  | skipped: `onResize` reports the split; observe your own element for px |
-| `useGroupRef` / `usePanelRef` / `useParent*`        | skipped: one handle and `useLayout` / `useTabset` cover them           |
-| edge-specific cursors at a limit, F6 between splits | skipped: small, not asked for                                          |
-| `Grid` / `Cell` / `Gridline`                        | follow-up at most: a 2D track grid is a different model (ADR 0001)     |
+| rrp                                                | dashfoo                                                                |
+| -------------------------------------------------- | ---------------------------------------------------------------------- |
+| horizontal / vertical, nested groups               | had: `RowNode.orientation`, nested rows                                |
+| `defaultLayout`, `defaultSize`                     | the model: `weight`, and now `size`                                    |
+| units (px, %, em, rem, vh, vw)                     | had for `min` / `max`; now also `size`, `collapsedSize`, threshold     |
+| `collapsible`                                      | had                                                                    |
+| `collapsedSize`, `collapsedThreshold`              | added: `collapsedSize`, `collapseThreshold`                            |
+| `groupResizeBehavior`                              | added: follows from the unit of `size`, while the split has room       |
+| panel `disabled`                                   | added: `enableResize: false`                                           |
+| group `disabled`                                   | had: `resizableSplits`, `editable`, `global.enableSplitResize`         |
+| conditional panels                                 | had: the tree is the model                                             |
+| `onLayoutChange` (live)                            | added: `onResize`                                                      |
+| `onLayoutChanged` (commit)                         | had: `onModelChange(model, action)`                                    |
+| `role="separator"` + ARIA values                   | added, owned                                                           |
+| keyboard: arrows, Home, End, Enter                 | added                                                                  |
+| double-click reset                                 | added, as "share evenly" between the two panes: no preferred size yet  |
+| `resizeTargetMinimumSize` coarse / fine            | added: `--dashfoo-splitter-hit` in CSS                                 |
+| intersecting separators                            | added                                                                  |
+| `resizePreviewMode`                                | added: `resizePreview`                                                 |
+| cursor during drag                                 | added: pointer capture                                                 |
+| right to left                                      | added                                                                  |
+| `data-resizing`                                    | added: `data-dashfoo-resizing` on the row                              |
+| persistence (`useDefaultLayout`)                   | had: `persist` adapters                                                |
+| no flash on SSR                                    | added: sizes are in the server HTML                                    |
+| imperative `collapse` / `expand` / `resize`        | had `collapseTabset` / `expandTabset`; added `resize`                  |
+| imperative `getLayout` / `setLayout`               | had: `getModel()` / `dispatch({ type: "adjustSplit" })`                |
+| `meta.isUserInteraction`, `requestedLayout`        | skipped: nothing is measured into the model, so there is no other kind |
+| `disableCursor`                                    | skipped: the cursor is one CSS rule, override it                       |
+| `SeparatorOverlay`, per-separator `preview`        | skipped: the real splitter moves, style `[data-dashfoo-resizing]`      |
+| `disableDoubleClick`                               | skipped: no request for it yet                                         |
+| `snapBehavior`, per-panel `snapSizes`              | skipped: dashfoo snaps to a row grid (`snap`), on drag                 |
+| per-panel `onResize`, `getSize()`, `useIsResizing` | skipped: `onResize` reports the split; observe your own element for px |
+| `useGroupRef` / `usePanelRef` / `useParent*`       | skipped: one handle and `useLayout` / `useTabset` cover them           |
+| edge-specific cursors at a limit                   | added: `data-dashfoo-limit` on the splitter                            |
+| F6 between separators                              | added                                                                  |
+| keyboard collapse and expand at the minimum        | added: an arrow ignores the drag threshold                             |
+| commit on `pointercancel` or a missed release      | added: a gesture always ends with what the last frame showed           |
+| one drag at a time                                 | added, per split: other splits can still be dragged by another pointer |
+| occlusion checks for separators under a dialog     | not needed: events are on the splitter, so the browser hit-tests it    |
+| window `blur` / `pagehide` ending a drag           | skipped: pointer capture plus the no-button check cover a lost release |
+| `Grid` / `Cell` / `Gridline`                       | follow-up at most: a 2D track grid is a different model (ADR 0001)     |
 
 Workspace layer, where dashfoo already covers most of it:
 

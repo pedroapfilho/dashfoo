@@ -17,6 +17,9 @@ New in `@dashfoo/react`:
 
 - Splitters are WAI-ARIA window splitters: focusable, named after the pane before them, with `aria-controls` and that pane's share in `aria-valuenow` (measured, with its limits, on the focused splitter). Arrow keys resize, `Home` and `End` go to the limits and collapse a collapsible pane there, `Enter` collapses or expands the pane before the splitter, and a double click shares the space of its two panes evenly.
 - Dragging where two splitters meet resizes both splits. Horizontal splits follow the writing direction.
+- An arrow key collapses a collapsible pane that is at its minimum and opens a collapsed one, whatever the drag threshold. `F6` and `Shift+F6` move focus between the splitters of a split.
+- A drag always ends with what its last frame showed: a `pointercancel`, a lost capture or a release the page never saw commits that layout instead of reverting it.
+- Past a limit the splitter carries `data-dashfoo-limit` (`left`, `right`, `up`, `down`) and the cursor points the only way it can still go.
 - `resizePreview="splitter"` moves only the splitter during a drag and resizes on release. `onResize` reports the live pixel sizes on every frame.
 - The splitter's hit area is the CSS variable `--dashfoo-splitter-hit`: `10px`, or `20px` on a coarse pointer.
 - `DashfooHandle` gains `resize(nodeId, size)`, `closeTabset`, `moveTab` and `moveTabset`. `Delete` closes the focused tab. `className` and `id` are typed on `DashfooLayout`.

@@ -1,4 +1,4 @@
-import type { Action, RowNode, SplitLayout } from "@dashfoo/core";
+import type { Action, RowNode, SplitLayout, SplitPane } from "@dashfoo/core";
 import { resizeSplit, settleSplit } from "@dashfoo/core";
 import type { SnapGrid } from "@dashfoo/core/internal";
 import { snapEnabled, snapSplit } from "@dashfoo/core/internal";
@@ -29,7 +29,8 @@ type SessionOptions = MeasureOptions & {
 type SplitSession = {
   /** Moves the boundary by a pointer travel in screen pixels along the split's axis. */
   drag: (travel: number) => void;
-  end: (commit: boolean) => void;
+  /** Commits where the gesture got to: a cancelled one leaves the split as the user last saw it. */
+  end: () => void;
   /** Moves the boundary so the two panes beside it share their space evenly. */
   equalize: () => void;
   horizontal: boolean;
@@ -43,6 +44,39 @@ const SPLITTER_OFFSET = "--dashfoo-splitter-offset";
 const SNAPPED = "data-dashfoo-snapped";
 const SNAPPING = "data-dashfoo-snapping";
 const RESIZING = "data-dashfoo-resizing";
+const LIMIT = "data-dashfoo-limit";
+
+/** Layout pixels a boundary may trail the pointer before it counts as held back by a limit. */
+const LIMIT_SLACK = 0.5;
+
+type Limit = "down" | "left" | "right" | "up";
+
+/** The way the pointer went past where the boundary can follow, on screen. */
+const limitOf = (
+  travel: number,
+  moved: number,
+  measure: SplitMeasure,
+  node: RowNode,
+): Limit | null => {
+  if (Math.abs(travel) - Math.abs(moved) <= LIMIT_SLACK) {
+    return null;
+  }
+
+  if (node.orientation === "row") {
+    return travel * measure.direction < 0 ? "left" : "right";
+  }
+
+  return travel < 0 ? "up" : "down";
+};
+
+/** An arrow key ignores the drag threshold: at its minimum a pane collapses, and a collapsed one opens, on the first press. */
+const keyboardPanes = (measure: SplitMeasure, boundary: number): Array<SplitPane> =>
+  measure.panes.map((pane, index) => {
+    const beside = index === boundary || index === boundary + 1;
+    const atEdge = pane.collapsed || (measure.layout.sizes[index] ?? 0) - pane.min <= LIMIT_SLACK;
+
+    return beside && atEdge ? { ...pane, collapseThreshold: 0 } : pane;
+  });
 
 const boundaryPosition = (layout: SplitLayout, boundary: number): number =>
   layout.sizes.slice(0, boundary + 1).reduce((sum, size) => sum + size, 0);
@@ -117,8 +151,21 @@ const beginSplitSession = (
   let layout = measure.layout;
   let live: ReadonlyMap<string, boolean> | null = null;
   let snapped = false;
+  let limit: Limit | null = null;
 
   group.setAttribute(RESIZING, "");
+
+  const markLimit = (next: Limit | null): void => {
+    if (next !== limit) {
+      limit = next;
+
+      if (next) {
+        splitter.setAttribute(LIMIT, next);
+      } else {
+        splitter.removeAttribute(LIMIT);
+      }
+    }
+  };
 
   const markSnapped = (next: boolean): void => {
     if (next !== snapped) {
@@ -130,6 +177,9 @@ const beginSplitSession = (
 
   const apply = (delta: number, panes = measure.panes, snaps = snapping): void => {
     const resized = resizeSplit(panes, measure.layout.sizes, boundary, delta);
+    const start = boundaryPosition(measure.layout, boundary);
+
+    markLimit(limitOf(delta, boundaryPosition(resized, boundary) - start, measure, node));
 
     // A press that moved nothing must not snap: a click near a grid line is not a resize.
     const next =
@@ -145,9 +195,7 @@ const beginSplitSession = (
     markSnapped(next.snapped);
 
     if (preview === "splitter") {
-      const offset =
-        (boundaryPosition(layout, boundary) - boundaryPosition(measure.layout, boundary)) *
-        measure.direction;
+      const offset = (boundaryPosition(layout, boundary) - start) * measure.direction;
 
       splitter.style.setProperty(SPLITTER_OFFSET, `${offset}px`);
     } else {
@@ -169,9 +217,10 @@ const beginSplitSession = (
     drag: (travel) => {
       apply((travel / measure.scale) * measure.direction);
     },
-    end: (commit) => {
+    end: () => {
       group.removeAttribute(RESIZING);
       markSnapped(false);
+      markLimit(null);
       splitter.style.removeProperty(SPLITTER_OFFSET);
       clearLayout(measure);
 
@@ -179,7 +228,7 @@ const beginSplitSession = (
         onLiveCollapse(null, true);
       }
 
-      if (commit && !sameLayout(layout, measure.layout)) {
+      if (!sameLayout(layout, measure.layout)) {
         commitLayout(measure, layout, options);
       }
     },
@@ -201,11 +250,20 @@ const beginSplitSession = (
       apply((sizeOf(boundary + 1) - sizeOf(boundary)) / 2, panes, false);
     },
     horizontal: node.orientation === "row",
+    // The far end is the limit itself, not the snap line nearest to it.
     shift: (delta) => {
-      apply(delta);
+      apply(delta, measure.panes, false);
     },
     step: (distance) => {
-      apply(distance * measure.direction);
+      const delta = distance * measure.direction;
+      const panes = keyboardPanes(measure, boundary);
+
+      apply(delta, panes);
+
+      // A step shorter than the snap threshold would be pulled straight back to the line it left.
+      if (sameLayout(layout, measure.layout)) {
+        apply(delta, panes, false);
+      }
     },
   };
 };

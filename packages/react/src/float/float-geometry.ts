@@ -12,8 +12,9 @@ type Size = { height: number; width: number };
 
 type Scale = { x: number; y: number };
 
+/** Layout sizes are whole pixels and screen sizes are not: under a pixel apart is rounding, not scale. */
 const ratio = (screen: number, layout: number): number =>
-  screen > 0 && layout > 0 ? screen / layout : 1;
+  screen > 0 && layout > 0 && Math.abs(screen - layout) >= 1 ? screen / layout : 1;
 
 /** Screen pixels per layout pixel; 1 where the element has no layout box to compare. */
 const layoutScale = (element: HTMLElement): Scale => {

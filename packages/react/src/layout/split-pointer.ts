@@ -1,5 +1,5 @@
 import { cssPixels } from "../lib/css-pixels";
-import { closestPart, PART, partsIn } from "../lib/parts";
+import { childParts, closestPart, PART, partsIn } from "../lib/parts";
 
 import type { SplitterValues } from "./split-measure";
 import type { SplitSession } from "./split-session";
@@ -76,7 +76,14 @@ const startSplitDrag = (splitter: HTMLElement, event: PointerEvent): void => {
 
   // Keeps the press from selecting text or dragging an image the pointer crosses.
   event.preventDefault();
-  splitter.focus({ preventScroll: true });
+
+  // A press is not keyboard focus, whatever was focused before it.
+  const focus: FocusOptions & { focusVisible: boolean } = {
+    focusVisible: false,
+    preventScroll: true,
+  };
+
+  splitter.focus(focus);
   splitter.setPointerCapture(event.pointerId);
   splitter.toggleAttribute(CROSSING, sessions.length > 1);
 
@@ -97,11 +104,19 @@ const startSplitDrag = (splitter: HTMLElement, event: PointerEvent): void => {
       return;
     }
 
+    // The release was missed, behind a native dialog or a context menu: this is a hover, not the drag.
+    if (move.buttons === 0) {
+      // oxlint-disable-next-line no-use-before-define -- the handlers remove each other
+      finish();
+
+      return;
+    }
+
     latest = { x: move.clientX, y: move.clientY };
     frame ??= requestAnimationFrame(flush);
   };
 
-  const finish = (commit: boolean): void => {
+  const finish = (): void => {
     if (frame !== undefined) {
       cancelAnimationFrame(frame);
       flush();
@@ -121,7 +136,7 @@ const startSplitDrag = (splitter: HTMLElement, event: PointerEvent): void => {
     }
 
     for (const session of sessions) {
-      session.end(commit);
+      session.end();
     }
   };
 
@@ -129,13 +144,14 @@ const startSplitDrag = (splitter: HTMLElement, event: PointerEvent): void => {
     if (up.pointerId === pointerId) {
       latest = { x: up.clientX, y: up.clientY };
       frame ??= 0;
-      finish(true);
+      finish();
     }
   };
 
+  // The browser took the pointer and its position means nothing: keep what the last frame showed.
   const handleCancel = (cancel: PointerEvent): void => {
     if (cancel.pointerId === pointerId) {
-      finish(false);
+      finish();
     }
   };
 
@@ -183,7 +199,7 @@ const stepSplit = (splitter: HTMLElement, key: string, extent: number): boolean 
     session.shift(key === "Home" ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY);
   }
 
-  session.end(true);
+  session.end();
 
   return true;
 };
@@ -192,9 +208,29 @@ const equalizeSplit = (splitter: HTMLElement): void => {
   const session = controls.get(splitter)?.begin();
 
   session?.equalize();
-  session?.end(true);
+  session?.end();
 };
 
-export { equalizeSplit, registerSplitter, startSplitDrag, stepSplit };
+/** F6 moves focus to the next splitter of the same split, Shift+F6 to the one before, around the ends. */
+const cycleSplitter = (splitter: HTMLElement, backwards: boolean): boolean => {
+  const row = splitter.parentElement;
+
+  const siblings = row
+    ? childParts(row, PART.splitter).filter((sibling) => sibling.tabIndex === 0)
+    : [];
+
+  const index = siblings.indexOf(splitter);
+  const next = siblings.at((index + (backwards ? -1 : 1)) % siblings.length);
+
+  if (index === -1 || !next || next === splitter) {
+    return false;
+  }
+
+  next.focus({ preventScroll: true });
+
+  return true;
+};
+
+export { cycleSplitter, equalizeSplit, registerSplitter, startSplitDrag, stepSplit };
 
 export type { SplitterControl };

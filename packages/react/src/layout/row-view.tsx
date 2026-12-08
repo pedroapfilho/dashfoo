@@ -159,7 +159,8 @@ const useRowSplit = (node: RowNode): RowSplit => {
   const begin = (boundary: number): SplitSession | null => {
     const splitter = group ? childParts(group, PART.splitter)[boundary] : undefined;
 
-    return group && splitter && resizable
+    // One gesture at a time on a split: a second would measure the first one's live sizes as its start.
+    return group && splitter && resizable && !group.hasAttribute(RESIZING)
       ? beginSplitSession(group, splitter, boundary, {
           collapsedIds,
           dispatch,

@@ -139,6 +139,23 @@
     inset-inline: 0;
   }
 
+  /* Past a limit the cursor points the only way the splitter can still go. */
+  [data-dashfoo="splitter"][data-dashfoo-limit="left"] {
+    cursor: e-resize;
+  }
+
+  [data-dashfoo="splitter"][data-dashfoo-limit="right"] {
+    cursor: w-resize;
+  }
+
+  [data-dashfoo="splitter"][data-dashfoo-limit="up"] {
+    cursor: s-resize;
+  }
+
+  [data-dashfoo="splitter"][data-dashfoo-limit="down"] {
+    cursor: n-resize;
+  }
+
   [data-dashfoo="splitter"][data-dashfoo-crossing] {
     cursor: move;
   }

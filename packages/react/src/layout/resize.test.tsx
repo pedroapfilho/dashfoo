@@ -103,7 +103,7 @@ const nextFrame = (): Promise<number> =>
 
 const drag = (from: number, to: number, release = true): void => {
   fireEvent.pointerDown(splitter(), { button: 0, clientX: from, pointerId: 1 });
-  fireEvent.pointerMove(splitter(), { clientX: to, pointerId: 1 });
+  fireEvent.pointerMove(splitter(), { buttons: 1, clientX: to, pointerId: 1 });
 
   if (release) {
     fireEvent.pointerUp(splitter(), { clientX: to, pointerId: 1 });
@@ -165,6 +165,51 @@ describe("keyboard resizing", () => {
     fireEvent.keyDown(splitter(), { key: "ArrowDown" });
 
     expect(actions).toEqual([]);
+  });
+
+  test("an arrow collapses a pane that is at its minimum, whatever the drag threshold", () => {
+    const { actions } = renderLayout(twoPanes({ collapsible: true, min: 400 }));
+
+    fireEvent.keyDown(splitter(), { key: "ArrowLeft" });
+
+    expect(actions).toMatchObject([{ collapsed: [true, null], type: "adjustSplit" }]);
+  });
+
+  test("an arrow opens a collapsed pane to its minimum", () => {
+    widths.set("a", 40).set("b", 960);
+
+    const { actions } = renderLayout(twoPanes({ collapsed: true, collapsible: true, min: 300 }));
+
+    fireEvent.keyDown(splitter(), { key: "ArrowRight" });
+
+    expect(actions).toMatchObject([{ collapsed: [false, null], type: "adjustSplit" }]);
+  });
+
+  test("an arrow leaves a snap line even when its step is shorter than the snap threshold", () => {
+    widths.set("a", 500).set("b", 500);
+
+    const { actions } = renderLayout(twoPanes(), { snap: { divisions: 2, threshold: 8 } });
+
+    fireEvent.keyDown(splitter(), { key: "ArrowRight" });
+
+    expect(actions).toHaveLength(1);
+  });
+
+  test("F6 moves focus to the next splitter of the split and wraps", () => {
+    widths.set("a", 300).set("b", 300).set("c", 400);
+    renderLayout(model(row([leaf("a"), leaf("b"), leaf("c")], { id: "root" })));
+
+    const [first, second] = screen.getAllByRole("separator");
+    assert(first && second);
+
+    first.focus();
+    fireEvent.keyDown(first, { key: "F6" });
+
+    expect(second).toHaveFocus();
+
+    fireEvent.keyDown(second, { key: "F6" });
+
+    expect(first).toHaveFocus();
   });
 
   test("Home and End take the boundary to the minimums", () => {
@@ -236,7 +281,7 @@ describe("pointer resizing", () => {
     const { actions } = renderLayout(twoPanes());
 
     drag(400, 500, false);
-    fireEvent.pointerMove(splitter(), { clientX: 520, pointerId: 1 });
+    fireEvent.pointerMove(splitter(), { buttons: 1, clientX: 520, pointerId: 1 });
     fireEvent.pointerUp(splitter(), { clientX: 550, pointerId: 1 });
 
     expect(actions).toEqual([{ rowId: "root", type: "adjustSplit", weights: [1.1, 0.9] }]);
@@ -274,14 +319,53 @@ describe("pointer resizing", () => {
     expect(actions).toHaveLength(1);
   });
 
-  test("a cancelled drag puts the split back and commits nothing", () => {
+  test("a cancelled drag keeps what the last frame showed", () => {
     const { actions } = renderLayout(twoPanes());
 
-    drag(400, 500, false);
+    drag(400, 550, false);
     fireEvent.pointerCancel(splitter(), { pointerId: 1 });
 
-    expect(actions).toEqual([]);
+    expect(actions).toEqual([{ rowId: "root", type: "adjustSplit", weights: [1.1, 0.9] }]);
     expect(pane("a").style.getPropertyValue("flex-grow")).toBe("");
+  });
+
+  test("a move with no button held ends the drag where it was, its release was missed", () => {
+    const { actions } = renderLayout(twoPanes());
+
+    drag(400, 550, false);
+    fireEvent.pointerMove(splitter(), { buttons: 0, clientX: 700, pointerId: 1 });
+    fireEvent.pointerMove(splitter(), { buttons: 1, clientX: 800, pointerId: 1 });
+
+    expect(actions).toEqual([{ rowId: "root", type: "adjustSplit", weights: [1.1, 0.9] }]);
+  });
+
+  test("past a limit the splitter says which way the pointer overshot", async () => {
+    renderLayout(twoPanes({ min: 300 }));
+
+    drag(400, 200, false);
+    await nextFrame();
+
+    expect(splitter()).toHaveAttribute("data-dashfoo-limit", "left");
+
+    fireEvent.pointerUp(splitter(), { clientX: 200, pointerId: 1 });
+
+    expect(splitter()).not.toHaveAttribute("data-dashfoo-limit");
+  });
+
+  test("a split already being dragged takes no second gesture", () => {
+    widths.set("a", 300).set("b", 300).set("c", 400);
+
+    const { actions } = renderLayout(model(row([leaf("a"), leaf("b"), leaf("c")], { id: "root" })));
+
+    const [first, second] = screen.getAllByRole("separator");
+    assert(first && second);
+
+    fireEvent.pointerDown(first, { button: 0, clientX: 300, pointerId: 1 });
+    fireEvent.keyDown(second, { key: "ArrowRight" });
+
+    expect(actions).toEqual([]);
+
+    fireEvent.pointerUp(first, { clientX: 300, pointerId: 1 });
   });
 
   test("a press beside a snap line commits nothing without a move", () => {
@@ -376,7 +460,7 @@ describe("pointer resizing", () => {
 
     assert(first, "the first splitter is not rendered");
     fireEvent.pointerDown(first, { button: 0, clientX: 300, pointerId: 1 });
-    fireEvent.pointerMove(first, { clientX: 650, pointerId: 1 });
+    fireEvent.pointerMove(first, { buttons: 1, clientX: 650, pointerId: 1 });
     fireEvent.pointerUp(first, { clientX: 650, pointerId: 1 });
 
     expect(actions).toEqual([
