@@ -27,7 +27,7 @@ type MarkerProps = {
 const Marker = ({ className, n }: MarkerProps) => (
   <span
     className={cn(
-      "bg-docs-primary text-docs-primary-foreground inline-flex size-5 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold",
+      "bg-docs-primary text-docs-primary-foreground inline-flex size-5 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold tabular-nums",
       className,
     )}
   >
