@@ -65,12 +65,17 @@ const expandIfAllCollapsed = (children: RowNode["children"]): RowNode["children"
  * sizing too: dropping it widens a pinned sidebar, permanently, since this runs
  * on every persist. `snap` is row-only, so it travels only to a row survivor.
  */
-const inheritSlot = (row: RowNode, survivor: RowChild): RowChild => {
-  // Its own `size` and resize lock were for the row that is gone, along the other axis.
-  const { enableResize: _enableResize, size: _size, ...own } = survivor;
-  const sized: RowChild = { ...own, weight: row.weight };
+const SLOT_KEYS = ["enableResize", "max", "min", "size"] as const;
 
-  for (const key of ["enableResize", "max", "min", "size"] as const) {
+const inheritSlot = (row: RowNode, survivor: RowChild, axis: RowNode["orientation"]): RowChild => {
+  const sized: RowChild = { ...survivor, weight: row.weight };
+
+  for (const key of SLOT_KEYS) {
+    // What the survivor declared was along the row that is gone: it only still holds where that row ran the same way.
+    if (row.orientation !== axis) {
+      Reflect.deleteProperty(sized, key);
+    }
+
     if (row[key] !== undefined) {
       Object.assign(sized, { [key]: row[key] });
     }
@@ -84,7 +89,7 @@ const inheritSlot = (row: RowNode, survivor: RowChild): RowChild => {
 };
 
 const normalizeRowChildren = (
-  children: RowNode["children"],
+  { children, orientation }: Pick<RowNode, "children" | "orientation">,
   keptTabsetIds: Array<string>,
   policy: SelectOnRemove | undefined,
 ): RowNode["children"] => {
@@ -102,7 +107,7 @@ const normalizeRowChildren = (
 
     // A recorded id implies a survivor, which keeps its ancestor rows alive, so
     // a dropped row never leaves ids behind.
-    const grandchildren = normalizeRowChildren(child.children, keptTabsetIds, policy);
+    const grandchildren = normalizeRowChildren(child, keptTabsetIds, policy);
     const [onlyGrandchild, ...otherGrandchildren] = grandchildren;
 
     if (!onlyGrandchild) {
@@ -110,7 +115,7 @@ const normalizeRowChildren = (
     }
 
     if (otherGrandchildren.length === 0) {
-      out.push(inheritSlot(child, onlyGrandchild));
+      out.push(inheritSlot(child, onlyGrandchild, orientation));
       continue;
     }
 
@@ -125,7 +130,7 @@ const normalizeLayout = (
   keptTabsetIds: Array<string>,
   policy: SelectOnRemove | undefined,
 ): RowNode => {
-  let children = normalizeRowChildren(root.children, keptTabsetIds, policy);
+  let children = normalizeRowChildren(root, keptTabsetIds, policy);
   let orientation = root.orientation;
 
   let inner = children[0];

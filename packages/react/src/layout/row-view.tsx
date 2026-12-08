@@ -109,14 +109,17 @@ type RowSplit = {
 };
 
 /**
- * A gesture measures the panes it starts with. When the split's children
- * change under it, or the split goes away, those are not the panes on screen:
- * the gesture is dropped, so it cannot leave its live sizes behind or commit
- * one layout onto another.
+ * A gesture measures the panes it starts with. When the split's children or
+ * their sizing change under it, or the split goes away, the gesture is dropped,
+ * so it cannot leave its live sizes behind or commit one layout onto another.
  */
 const useGestureGuard = (node: RowNode): ((session: SplitSession) => SplitSession) => {
   const active = useRef<SplitSession | null>(null);
-  const structure = node.children.map((child) => child.id).join(" ");
+
+  const structure = JSON.stringify([
+    node.orientation,
+    node.children.map(({ children: _children, ...sizing }) => sizing),
+  ]);
 
   useLayoutEffect(
     () => () => {

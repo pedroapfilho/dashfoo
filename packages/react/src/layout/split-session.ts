@@ -122,15 +122,8 @@ const commitLayout = (
   );
 
   for (const [index, child] of children.entries()) {
-    const moved = Math.abs((layout.sizes[index] ?? 0) - (measure.layout.sizes[index] ?? 0));
-
     if (layout.collapsed[index] !== measure.layout.collapsed[index]) {
       child.collapsed = layout.collapsed[index] === true;
-    }
-
-    // A size the gesture left alone keeps the value it was declared with, not the pixels it measured at.
-    if (moved < 0.01) {
-      delete child.size;
     }
   }
 

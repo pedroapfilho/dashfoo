@@ -72,7 +72,7 @@ const giveUp = (
   const collapses =
     pane.collapsible &&
     pushed - spare >= pane.collapseThreshold &&
-    drop >= spare &&
+    drop > EPSILON &&
     drop <= budget + EPSILON;
 
   return collapses ? { collapsed: true, freed: drop } : { collapsed: false, freed: spare };
@@ -192,7 +192,13 @@ const collapseToFit = (panes: ReadonlyArray<FitPane>, available: number): Set<st
       break;
     }
 
-    if (pane.eligible && !pane.collapsed && pane.header !== undefined) {
+    // A pane whose collapsed size is no smaller than its minimum would make no room.
+    if (
+      pane.eligible &&
+      !pane.collapsed &&
+      pane.header !== undefined &&
+      pane.header < pane.minimum
+    ) {
       fitted.add(pane.id);
       required -= pane.minimum - pane.header;
       expanded -= 1;

@@ -38,6 +38,15 @@ describe("resizeSplit", () => {
     });
   });
 
+  test("a pane with no minimum still collapses to its strip", () => {
+    const sidebar = pane({ collapsedSize: 32, collapsible: true, min: 0 });
+
+    expect(resizeSplit([pane(), sidebar], [500, 300], 0, 400)).toEqual({
+      collapsed: [false, true],
+      sizes: [768, 32],
+    });
+  });
+
   test("a maximum on the growing side does not stop a collapse that fits", () => {
     const panes = [
       pane({ max: 330 }),

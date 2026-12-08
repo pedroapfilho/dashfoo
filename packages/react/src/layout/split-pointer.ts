@@ -27,6 +27,7 @@ const registerSplitter = (element: HTMLElement | null, control: SplitterControl)
 
 const HIT_SIZE = "--dashfoo-splitter-hit";
 const CROSSING = "data-dashfoo-crossing";
+const FLOAT = '[data-dashfoo="float"]';
 
 /**
  * The splitter of the other axis whose hit area the press also landed in, at
@@ -39,6 +40,7 @@ const crossingSplitter = (splitter: HTMLElement, x: number, y: number): HTMLElem
     return undefined;
   }
 
+  const float = splitter.closest(FLOAT);
   const reach = cssPixels(getComputedStyle(splitter).getPropertyValue(HIT_SIZE)) / 2;
   const axis = splitter.getAttribute("aria-orientation");
 
@@ -46,6 +48,8 @@ const crossingSplitter = (splitter: HTMLElement, x: number, y: number): HTMLElem
     if (
       candidate.getAttribute("aria-orientation") === axis ||
       Object.hasOwn(candidate.dataset, "disabled") ||
+      // A floating panel sits over the docked layout: their splitters meet on screen, not in any split.
+      candidate.closest(FLOAT) !== float ||
       closestPart(candidate, PART.layout) !== layout
     ) {
       return false;
