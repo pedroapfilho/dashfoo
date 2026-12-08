@@ -4,7 +4,7 @@ import type { RowNode, SnapConfig, TabsetNode } from "@dashfoo/core";
 import { collectTabsetsInRow } from "@dashfoo/core";
 import { resolveSnapGrid } from "@dashfoo/core/internal";
 import type { ReactNode } from "react";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { useTabsetDroppable } from "../drag/drag-hooks";
@@ -105,6 +105,31 @@ type RowSplit = {
   sizing: Array<PaneSizing>;
 };
 
+/**
+ * A gesture measures the panes it starts with. When the split's children
+ * change under it, or the split goes away, those are not the panes on screen:
+ * the gesture is dropped, so it cannot leave its live sizes behind or commit
+ * one layout onto another.
+ */
+const useGestureGuard = (node: RowNode): ((session: SplitSession) => SplitSession) => {
+  const active = useRef<SplitSession | null>(null);
+  const structure = node.children.map((child) => child.id).join(" ");
+
+  useLayoutEffect(
+    () => () => {
+      active.current?.abandon();
+      active.current = null;
+    },
+    [structure],
+  );
+
+  return (session) => {
+    active.current = session;
+
+    return session;
+  };
+};
+
 /** Everything a row's panes and splitters read: who is collapsed, the CSS each pane takes, and how a resize starts. */
 const useRowSplit = (node: RowNode): RowSplit => {
   const dispatch = useLayout((state) => state.dispatch);
@@ -156,23 +181,27 @@ const useRowSplit = (node: RowNode): RowSplit => {
     }
   };
 
+  const guard = useGestureGuard(node);
+
   const begin = (boundary: number): SplitSession | null => {
     const splitter = group ? childParts(group, PART.splitter)[boundary] : undefined;
 
     // One gesture at a time on a split: a second would measure the first one's live sizes as its start.
     return group && splitter && resizable && !group.hasAttribute(RESIZING)
-      ? beginSplitSession(group, splitter, boundary, {
-          collapsedIds,
-          dispatch,
-          fitIds,
-          gutter,
-          node,
-          onLiveCollapse: showLive,
-          onResize,
-          preview,
-          snap,
-          tabsetMinSize,
-        })
+      ? guard(
+          beginSplitSession(group, splitter, boundary, {
+            collapsedIds,
+            dispatch,
+            fitIds,
+            gutter,
+            node,
+            onLiveCollapse: showLive,
+            onResize,
+            preview,
+            snap,
+            tabsetMinSize,
+          }),
+        )
       : null;
   };
 

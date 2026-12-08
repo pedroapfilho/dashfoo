@@ -161,7 +161,9 @@ blur.
   happened behind a native dialog or a context menu) commits that layout
   instead of reverting it, which is what rrp settled on: the position of those
   events means nothing, and snapping the panes back is the surprise. A split
-  that is mid-gesture takes no second one.
+  that is mid-gesture takes no second one. A gesture whose split changes under
+  it (a pane closed or added while it runs) is dropped: it measured panes that
+  are no longer the ones on screen.
 - **Right to left**: a horizontal split read right to left flips the delta.
 - **Preview**: `resizePreview="splitter"` moves only the splitter (a
   `transform`, so no layout at all during the drag) and resizes on release.
@@ -214,10 +216,17 @@ What that says: the React work is gone and scripting is about half in both
 scenarios. On the light layout that is a 13% lower total. On the heavy one the
 totals are level: layout alone is a quarter of that time, the same job for both
 engines, while scripting is 2 to 5% of it. Style time is level with rrp. Layout
-time on the heavy layout read higher than rrp in every run, 8% at the median,
-about half a millisecond a frame under the 4x throttle; the cause is not
-identified (clipping the pane's overflow, as rrp's panels do, changed nothing),
-and it is smaller than what scripting saves.
+time on the heavy layout read 8% higher than rrp in these counters, but a
+DevTools trace of the same drag does not show it: `Layout` is 1528 ms for this
+engine against 1531 to 1546 ms for rrp, with the main-frame total 6% lower
+(6038 ms against 6419 to 6471 ms) and half as many elements restyled.
+
+The trace also says where a heavy frame goes: paint is 58% of the main-frame
+time and layout 25%, both the browser reflowing and repainting the content of
+the resized panes, and all JavaScript together is about 5%. So the engine has
+little left to give there. What does is not doing that work per frame at all:
+`resizePreview="splitter"` moves only the splitter and lays the panes out once,
+on release.
 
 The first version of this engine wrote the live sizes as custom properties
 and lost this comparison: 1513 ms of style recalculation on the heavy layout

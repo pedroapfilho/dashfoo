@@ -1,10 +1,12 @@
 import type { Action, Dashfoo } from "@dashfoo/core";
 import { model, row, tab, tabset } from "@dashfoo/core";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import type { Ref } from "react";
+import { createRef } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, assert, beforeEach, describe, expect, test, vi } from "vitest";
 
-import type { DashfooLayoutCommonProps } from "./dashfoo-layout";
+import type { DashfooHandle, DashfooLayoutCommonProps } from "./dashfoo-layout";
 import { DashfooLayout } from "./dashfoo-layout";
 import type { SplitResizeEvent } from "./split-session";
 
@@ -65,7 +67,10 @@ const twoPanes = (
 
 const components = { a: () => <div>A</div>, b: () => <div>B</div>, c: () => <div>C</div> };
 
-const renderLayout = (defaultModel: Dashfoo, props: Partial<DashfooLayoutCommonProps> = {}) => {
+const renderLayout = (
+  defaultModel: Dashfoo,
+  props: Partial<DashfooLayoutCommonProps> & { ref?: Ref<DashfooHandle> } = {},
+) => {
   const actions: Array<Action> = [];
 
   const view = render(
@@ -350,6 +355,39 @@ describe("pointer resizing", () => {
     fireEvent.pointerUp(splitter(), { clientX: 200, pointerId: 1 });
 
     expect(splitter()).not.toHaveAttribute("data-dashfoo-limit");
+  });
+
+  test("a pane removed in the middle of a drag drops the drag instead of committing it", async () => {
+    widths.set("a", 300).set("b", 300).set("c", 400);
+
+    const handle = createRef<DashfooHandle>();
+
+    const { actions } = renderLayout(
+      model(row([leaf("a"), leaf("b"), leaf("c")], { id: "root" })),
+      { ref: handle },
+    );
+
+    const [first] = screen.getAllByRole("separator");
+    assert(first);
+
+    fireEvent.pointerDown(first, { button: 0, clientX: 300, pointerId: 1 });
+    fireEvent.pointerMove(first, { buttons: 1, clientX: 400, pointerId: 1 });
+    await nextFrame();
+
+    act(() => {
+      handle.current?.closeTabset("a");
+    });
+
+    expect(pane("b").style.getPropertyValue("flex-grow")).toBe("");
+    expect(pane("b").parentElement).not.toHaveAttribute("data-dashfoo-resizing");
+
+    fireEvent.pointerUp(first, { clientX: 400, pointerId: 1 });
+
+    expect(actions).toEqual([{ tabsetId: "a", type: "deleteTabset" }]);
+
+    fireEvent.keyDown(splitter(), { key: "ArrowRight" });
+
+    expect(actions).toHaveLength(2);
   });
 
   test("a split already being dragged takes no second gesture", () => {

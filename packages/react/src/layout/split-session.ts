@@ -27,6 +27,8 @@ type SessionOptions = MeasureOptions & {
 };
 
 type SplitSession = {
+  /** Ends the gesture without committing: the split it measured is not the one on screen any more. */
+  abandon: () => void;
   /** Moves the boundary by a pointer travel in screen pixels along the split's axis. */
   drag: (travel: number) => void;
   /** Commits where the gesture got to: a cancelled one leaves the split as the user last saw it. */
@@ -152,6 +154,7 @@ const beginSplitSession = (
   let live: ReadonlyMap<string, boolean> | null = null;
   let snapped = false;
   let limit: Limit | null = null;
+  let over = false;
 
   group.setAttribute(RESIZING, "");
 
@@ -176,6 +179,10 @@ const beginSplitSession = (
   };
 
   const apply = (delta: number, panes = measure.panes, snaps = snapping): void => {
+    if (over) {
+      return;
+    }
+
     const resized = resizeSplit(panes, measure.layout.sizes, boundary, delta);
     const start = boundaryPosition(measure.layout, boundary);
 
@@ -213,22 +220,35 @@ const beginSplitSession = (
     onResize?.({ boundary, collapsed: layout.collapsed, rowId: node.id, sizes: layout.sizes });
   };
 
+  /** Whether this call is the one that ended the gesture. */
+  const release = (): boolean => {
+    if (over) {
+      return false;
+    }
+
+    over = true;
+    group.removeAttribute(RESIZING);
+    markSnapped(false);
+    markLimit(null);
+    splitter.style.removeProperty(SPLITTER_OFFSET);
+    clearLayout(measure);
+
+    if (live !== null) {
+      onLiveCollapse(null, true);
+    }
+
+    return true;
+  };
+
   return {
+    abandon: () => {
+      release();
+    },
     drag: (travel) => {
       apply((travel / measure.scale) * measure.direction);
     },
     end: () => {
-      group.removeAttribute(RESIZING);
-      markSnapped(false);
-      markLimit(null);
-      splitter.style.removeProperty(SPLITTER_OFFSET);
-      clearLayout(measure);
-
-      if (live !== null) {
-        onLiveCollapse(null, true);
-      }
-
-      if (!sameLayout(layout, measure.layout)) {
+      if (release() && !sameLayout(layout, measure.layout)) {
         commitLayout(measure, layout, options);
       }
     },
