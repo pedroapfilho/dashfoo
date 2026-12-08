@@ -2,13 +2,16 @@ import { cssPixels } from "../lib/css-pixels";
 import { childParts, closestPart, PART, partsIn } from "../lib/parts";
 
 import type { SplitterValues } from "./split-measure";
+import type { SplitMove } from "./split-move";
 import type { SplitSession } from "./split-session";
 
 type SplitterControl = {
   /** `null` while its split is not resizable. */
-  begin: () => SplitSession | null;
+  begin: (splitter: HTMLElement) => SplitSession | null;
   /** The splitter's measured position and limits, or `null` while its split has no box or is mid-resize. */
   describe: () => SplitterValues | null;
+  /** Whether the split could take the move, though it may have had nowhere to go. */
+  move: (move: SplitMove) => boolean;
 };
 
 /** Splitters reach each other through their elements, so one press can move two splits. */
@@ -61,11 +64,11 @@ const crossingSplitter = (splitter: HTMLElement, x: number, y: number): HTMLElem
  * splitter's cursor, on the splitter wherever the pointer goes; moves are
  * coalesced to one write per frame; the listeners exist only while it lasts.
  */
-const startSplitDrag = (splitter: HTMLElement, event: PointerEvent): void => {
+const startSplitDrag = (splitter: HTMLElement, event: PointerEvent, onEnd: () => void): void => {
   const crossing = crossingSplitter(splitter, event.clientX, event.clientY);
 
   const sessions = [splitter, crossing].flatMap((element) => {
-    const session = element && controls.get(element)?.begin();
+    const session = element && controls.get(element)?.begin(element);
 
     return session ? [session] : [];
   });
@@ -88,6 +91,7 @@ const startSplitDrag = (splitter: HTMLElement, event: PointerEvent): void => {
   splitter.toggleAttribute(CROSSING, sessions.length > 1);
 
   const { clientX: startX, clientY: startY, pointerId } = event;
+  const listening = new AbortController();
   let latest = { x: startX, y: startY };
   let frame: number | undefined;
 
@@ -99,36 +103,13 @@ const startSplitDrag = (splitter: HTMLElement, event: PointerEvent): void => {
     }
   };
 
-  const handleMove = (move: PointerEvent): void => {
-    if (move.pointerId !== pointerId) {
-      return;
-    }
-
-    // The release was missed, behind a native dialog or a context menu: this is a hover, not the drag.
-    if (move.buttons === 0) {
-      // oxlint-disable-next-line no-use-before-define -- the handlers remove each other
-      finish();
-
-      return;
-    }
-
-    latest = { x: move.clientX, y: move.clientY };
-    frame ??= requestAnimationFrame(flush);
-  };
-
   const finish = (): void => {
     if (frame !== undefined) {
       cancelAnimationFrame(frame);
-      flush();
     }
 
-    splitter.removeEventListener("pointermove", handleMove);
-    // oxlint-disable-next-line no-use-before-define -- the two handlers remove each other
-    splitter.removeEventListener("pointerup", handleUp);
-    // oxlint-disable-next-line no-use-before-define -- the two handlers remove each other
-    splitter.removeEventListener("pointercancel", handleCancel);
-    // oxlint-disable-next-line no-use-before-define -- the two handlers remove each other
-    splitter.removeEventListener("lostpointercapture", handleCancel);
+    flush();
+    listening.abort();
     splitter.removeAttribute(CROSSING);
 
     if (splitter.hasPointerCapture(pointerId)) {
@@ -138,12 +119,29 @@ const startSplitDrag = (splitter: HTMLElement, event: PointerEvent): void => {
     for (const session of sessions) {
       session.end();
     }
+
+    onEnd();
+  };
+
+  const handleMove = (move: PointerEvent): void => {
+    if (move.pointerId !== pointerId) {
+      return;
+    }
+
+    // The release was missed, behind a native dialog or a context menu: this is a hover, not the drag.
+    if (move.buttons === 0) {
+      finish();
+
+      return;
+    }
+
+    latest = { x: move.clientX, y: move.clientY };
+    frame ??= requestAnimationFrame(flush);
   };
 
   const handleUp = (up: PointerEvent): void => {
     if (up.pointerId === pointerId) {
       latest = { x: up.clientX, y: up.clientY };
-      frame ??= 0;
       finish();
     }
   };
@@ -155,10 +153,12 @@ const startSplitDrag = (splitter: HTMLElement, event: PointerEvent): void => {
     }
   };
 
-  splitter.addEventListener("pointermove", handleMove);
-  splitter.addEventListener("pointerup", handleUp);
-  splitter.addEventListener("pointercancel", handleCancel);
-  splitter.addEventListener("lostpointercapture", handleCancel);
+  const { signal } = listening;
+
+  splitter.addEventListener("pointermove", handleMove, { signal });
+  splitter.addEventListener("pointerup", handleUp, { signal });
+  splitter.addEventListener("pointercancel", handleCancel, { signal });
+  splitter.addEventListener("lostpointercapture", handleCancel, { signal });
 };
 
 /** A fraction of the split's own size, so a step feels the same in a sidebar and across a wide screen. */
@@ -172,43 +172,41 @@ const TRAVEL_BY_KEY = new Map([
   ["ArrowUp", { horizontal: false, sign: -1 }],
 ]);
 
-/**
- * The window-splitter keys: arrows move the boundary a step, Home and End take
- * it as far as the panes allow. Each press is one whole resize, measured,
- * applied and committed. Returns whether it handled the key.
- */
-const stepSplit = (splitter: HTMLElement, key: string, extent: number): boolean => {
+const FAR_BY_KEY = new Map<string, -1 | 1>([
+  ["End", 1],
+  ["Home", -1],
+]);
+
+const moveOf = (splitter: HTMLElement, key: string, extent: number): SplitMove | undefined => {
+  const toward = FAR_BY_KEY.get(key);
   const arrow = TRAVEL_BY_KEY.get(key);
-  const far = key === "Home" || key === "End";
   // A splitter between side-by-side panes is itself vertical.
   const horizontal = splitter.getAttribute("aria-orientation") === "vertical";
 
-  if (!far && arrow?.horizontal !== horizontal) {
-    return false;
+  if (toward) {
+    return { toward, type: "far" };
   }
 
-  const session = controls.get(splitter)?.begin();
+  return arrow?.horizontal === horizontal
+    ? {
+        distance: arrow.sign * Math.max(KEYBOARD_STEP_MINIMUM, extent * KEYBOARD_STEP),
+        type: "step",
+      }
+    : undefined;
+};
 
-  if (!session) {
-    return false;
-  }
+/**
+ * The window-splitter keys: arrows move the boundary a step, Home and End take
+ * it as far as the panes allow. Returns whether it handled the key.
+ */
+const stepSplit = (splitter: HTMLElement, key: string, extent: number): boolean => {
+  const move = moveOf(splitter, key, extent);
 
-  if (arrow) {
-    session.step(arrow.sign * Math.max(KEYBOARD_STEP_MINIMUM, extent * KEYBOARD_STEP));
-  } else {
-    session.shift(key === "Home" ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY);
-  }
-
-  session.end();
-
-  return true;
+  return move !== undefined && controls.get(splitter)?.move(move) === true;
 };
 
 const equalizeSplit = (splitter: HTMLElement): void => {
-  const session = controls.get(splitter)?.begin();
-
-  session?.equalize();
-  session?.end();
+  controls.get(splitter)?.move({ type: "equalize" });
 };
 
 /** F6 moves focus to the next splitter of the same split, Shift+F6 to the one before, around the ends. */

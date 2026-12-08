@@ -1,4 +1,4 @@
-import type { Action, RowNode, SplitLayout, SplitPane } from "@dashfoo/core";
+import type { Action, RowNode, SplitLayout } from "@dashfoo/core";
 import { resizeSplit, settleSplit } from "@dashfoo/core";
 import type { SnapGrid } from "@dashfoo/core/internal";
 import { snapEnabled, snapSplit } from "@dashfoo/core/internal";
@@ -17,13 +17,13 @@ type SplitResizeEvent = {
 
 type ResizePreview = "panes" | "splitter";
 
-type SessionOptions = MeasureOptions & {
-  dispatch: (action: Action) => void;
+type CommitOptions = MeasureOptions & { dispatch: (action: Action) => void; snap: SnapGrid };
+
+type SessionOptions = CommitOptions & {
   /** Must have rendered the change by the time it returns, unless `ended`: the commit that follows renders it. */
   onLiveCollapse: (collapsed: ReadonlyMap<string, boolean> | null, ended: boolean) => void;
   onResize: ((event: SplitResizeEvent) => void) | undefined;
   preview: ResizePreview;
-  snap: SnapGrid;
 };
 
 type SplitSession = {
@@ -33,13 +33,7 @@ type SplitSession = {
   drag: (travel: number) => void;
   /** Commits where the gesture got to: a cancelled one leaves the split as the user last saw it. */
   end: () => void;
-  /** Moves the boundary so the two panes beside it share their space evenly. */
-  equalize: () => void;
   horizontal: boolean;
-  /** Moves the boundary by layout pixels toward the end of the split, whichever way it reads. */
-  shift: (delta: number) => void;
-  /** Moves the boundary by layout pixels to the right or down on screen. */
-  step: (distance: number) => void;
 };
 
 const SPLITTER_OFFSET = "--dashfoo-splitter-offset";
@@ -71,15 +65,6 @@ const limitOf = (
   return travel < 0 ? "up" : "down";
 };
 
-/** An arrow key ignores the drag threshold: at its minimum a pane collapses, and a collapsed one opens, on the first press. */
-const keyboardPanes = (measure: SplitMeasure, boundary: number): Array<SplitPane> =>
-  measure.panes.map((pane, index) => {
-    const beside = index === boundary || index === boundary + 1;
-    const atEdge = pane.collapsed || (measure.layout.sizes[index] ?? 0) - pane.min <= LIMIT_SLACK;
-
-    return beside && atEdge ? { ...pane, collapseThreshold: 0 } : pane;
-  });
-
 const boundaryPosition = (layout: SplitLayout, boundary: number): number =>
   layout.sizes.slice(0, boundary + 1).reduce((sum, size) => sum + size, 0);
 
@@ -88,21 +73,34 @@ const sameLayout = (a: SplitLayout, b: SplitLayout): boolean =>
   a.sizes.every((size, index) => Math.abs(size - (b.sizes[index] ?? 0)) < 0.01) &&
   a.collapsed.every((value, index) => value === b.collapsed[index]);
 
+const sameCollapse = (a: SplitLayout, b: SplitLayout): boolean =>
+  a.collapsed.every((value, index) => value === b.collapsed[index]);
+
 const liveCollapse = (
   node: RowNode,
   start: SplitLayout,
   layout: SplitLayout,
-): ReadonlyMap<string, boolean> | null => {
-  const changed = new Map<string, boolean>();
+): ReadonlyMap<string, boolean> | null =>
+  sameCollapse(start, layout)
+    ? null
+    : new Map(
+        node.children.flatMap((child, index): Array<[string, boolean]> =>
+          layout.collapsed[index] === start.collapsed[index]
+            ? []
+            : [[child.id, layout.collapsed[index] === true]],
+        ),
+      );
 
-  for (const [index, child] of node.children.entries()) {
-    if (layout.collapsed[index] !== start.collapsed[index]) {
-      changed.set(child.id, layout.collapsed[index] === true);
-    }
-  }
-
-  return changed.size === 0 ? null : changed;
-};
+/** A press that moved nothing must not snap: a click near a grid line is not a resize. */
+const snapTo = (
+  measure: SplitMeasure,
+  resized: SplitLayout,
+  boundary: number,
+  snap: SnapGrid | null,
+): { layout: SplitLayout; snapped: boolean } =>
+  snap && !sameLayout(resized, measure.layout)
+    ? snapSplit(measure.panes, resized, boundary, snap)
+    : { layout: resized, snapped: false };
 
 /**
  * One action per gesture, carrying everything it changed: the new sizes and
@@ -111,8 +109,12 @@ const liveCollapse = (
 const commitLayout = (
   measure: SplitMeasure,
   layout: SplitLayout,
-  { dispatch, node }: Pick<SessionOptions, "dispatch" | "node">,
+  { dispatch, node }: Pick<CommitOptions, "dispatch" | "node">,
 ): void => {
+  if (sameLayout(layout, measure.layout)) {
+    return;
+  }
+
   const { sizes, weights } = settleSplit(node, layout, measure.context);
 
   const collapsed = layout.collapsed.map((value, index) =>
@@ -137,8 +139,8 @@ const commitLayout = (
 };
 
 /**
- * One resize of one boundary, from the single measurement it starts with to
- * the single action it ends with. Everything between is arithmetic on that
+ * One drag of one boundary, from the single measurement it starts with to the
+ * single action it ends with. Everything between is arithmetic on that
  * measurement and writes to the DOM.
  */
 const beginSplitSession = (
@@ -147,11 +149,11 @@ const beginSplitSession = (
   boundary: number,
   options: SessionOptions,
 ): SplitSession => {
-  const { node, onLiveCollapse, onResize, preview, snap } = options;
+  const { node, onLiveCollapse, onResize, preview } = options;
   const measure = measureSplit(group, options);
-  const snapping = snapEnabled(snap);
+  const snap = snapEnabled(options.snap) ? options.snap : null;
+  const start = boundaryPosition(measure.layout, boundary);
   let layout = measure.layout;
-  let live: ReadonlyMap<string, boolean> | null = null;
   let snapped = false;
   let limit: Limit | null = null;
   let over = false;
@@ -178,40 +180,19 @@ const beginSplitSession = (
     }
   };
 
-  const apply = (delta: number, panes = measure.panes, snaps = snapping): void => {
-    if (over) {
-      return;
-    }
+  const show = (next: SplitLayout): void => {
+    const flipped = !sameCollapse(next, layout);
 
-    const resized = resizeSplit(panes, measure.layout.sizes, boundary, delta);
-    const start = boundaryPosition(measure.layout, boundary);
-
-    markLimit(limitOf(delta, boundaryPosition(resized, boundary) - start, measure, node));
-
-    // A press that moved nothing must not snap: a click near a grid line is not a resize.
-    const next =
-      snaps && !sameLayout(resized, measure.layout)
-        ? snapSplit(panes, resized, boundary, snap)
-        : { layout: resized, snapped: false };
-
-    if (sameLayout(next.layout, layout)) {
-      return;
-    }
-
-    ({ layout } = next);
-    markSnapped(next.snapped);
+    layout = next;
 
     if (preview === "splitter") {
       const offset = (boundaryPosition(layout, boundary) - start) * measure.direction;
 
       splitter.style.setProperty(SPLITTER_OFFSET, `${offset}px`);
     } else {
-      const nextLive = liveCollapse(node, measure.layout, layout);
-
       // Before the write: a pane that sizes itself has to be showing its strip by then.
-      if (String([...(nextLive ?? [])]) !== String([...(live ?? [])])) {
-        live = nextLive;
-        onLiveCollapse(live, false);
+      if (flipped) {
+        onLiveCollapse(liveCollapse(node, measure.layout, layout), false);
       }
 
       writeLayout(measure, node, layout);
@@ -233,7 +214,7 @@ const beginSplitSession = (
     splitter.style.removeProperty(SPLITTER_OFFSET);
     clearLayout(measure);
 
-    if (live !== null) {
+    if (preview === "panes" && !sameCollapse(layout, measure.layout)) {
       onLiveCollapse(null, true);
     }
 
@@ -245,49 +226,30 @@ const beginSplitSession = (
       release();
     },
     drag: (travel) => {
-      apply((travel / measure.scale) * measure.direction);
-    },
-    end: () => {
-      if (release() && !sameLayout(layout, measure.layout)) {
-        commitLayout(measure, layout, options);
-      }
-    },
-    equalize: () => {
-      const pair = [boundary, boundary + 1];
-      const [before, after] = pair.map((index) => measure.panes[index]);
-
-      if (!before || !after || [before, after].some((pane) => pane.collapsed || pane.locked)) {
+      if (over) {
         return;
       }
 
-      // Only the two panes beside the splitter move: nothing is pushed, collapsed or snapped.
-      const panes = measure.panes.map((pane, index) =>
-        pair.includes(index) ? { ...pane, collapsible: false } : { ...pane, locked: true },
-      );
+      const delta = (travel / measure.scale) * measure.direction;
+      const resized = resizeSplit(measure.panes, measure.layout.sizes, boundary, delta);
+      const next = snapTo(measure, resized, boundary, snap);
 
-      const sizeOf = (index: number): number => measure.layout.sizes[index] ?? 0;
+      markLimit(limitOf(delta, boundaryPosition(resized, boundary) - start, measure, node));
 
-      apply((sizeOf(boundary + 1) - sizeOf(boundary)) / 2, panes, false);
-    },
-    horizontal: node.orientation === "row",
-    // The far end is the limit itself, not the snap line nearest to it.
-    shift: (delta) => {
-      apply(delta, measure.panes, false);
-    },
-    step: (distance) => {
-      const delta = distance * measure.direction;
-      const panes = keyboardPanes(measure, boundary);
-
-      apply(delta, panes);
-
-      // A step shorter than the snap threshold would be pulled straight back to the line it left.
-      if (sameLayout(layout, measure.layout)) {
-        apply(delta, panes, false);
+      if (!sameLayout(next.layout, layout)) {
+        markSnapped(next.snapped);
+        show(next.layout);
       }
     },
+    end: () => {
+      if (release()) {
+        commitLayout(measure, layout, options);
+      }
+    },
+    horizontal: node.orientation === "row",
   };
 };
 
-export { beginSplitSession, RESIZING };
+export { beginSplitSession, commitLayout, RESIZING, sameLayout, snapTo };
 
-export type { ResizePreview, SessionOptions, SplitResizeEvent, SplitSession };
+export type { CommitOptions, ResizePreview, SessionOptions, SplitResizeEvent, SplitSession };

@@ -88,15 +88,14 @@ const useTabsetChrome = (): TabsetChrome => {
   };
 };
 
-type TabsetDrag = { draggable: boolean; grip: boolean; label: string; node: TabsetNode };
+type TabsetDrag = { draggable: boolean; label: string; node: TabsetNode };
 
 const useTabsetDrag = (): TabsetDrag => {
   const activeTabName = useTabset((state) => state.activeTab?.name ?? "");
   const node = useTabset((state) => state.node);
   const draggable = useTabsetDraggable();
-  const { grip } = useTabsetChrome();
 
-  return { draggable, grip, label: tabsetDragLabel(node, activeTabName), node };
+  return { draggable, label: tabsetDragLabel(node, activeTabName), node };
 };
 
 type TabsetGripState = { isDragging: boolean };
@@ -104,7 +103,8 @@ type TabsetGripState = { isDragging: boolean };
 type TabsetGripProps = StatefulButtonProps<TabsetGripState>;
 
 const TabsetGrip = forwardRef<HTMLButtonElement, TabsetGripProps>((props, userRef): ReactNode => {
-  const { grip, label, node } = useTabsetDrag();
+  const { label, node } = useTabsetDrag();
+  const { grip } = useTabsetChrome();
   const isDragging = useDraggedNodeId("tabset") === node.id;
   const { ref } = useNodeDraggable("tabset", node.id, { disabled: !grip, handle: "grip", label });
   const refCallback = useMemo(() => mergeRefs<HTMLButtonElement>(ref, userRef), [ref, userRef]);

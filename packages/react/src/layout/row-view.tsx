@@ -10,7 +10,7 @@ import { flushSync } from "react-dom";
 import { useTabsetDroppable } from "../drag/drag-hooks";
 import { resizePanelId } from "../lib/dom-ids";
 import { mergeRefs } from "../lib/merge-refs";
-import { childParts, PART } from "../lib/parts";
+import { PART } from "../lib/parts";
 import { TabsetView } from "../tabset/tabset-view";
 
 import { useLayout } from "./layout-store";
@@ -19,6 +19,8 @@ import { descendantMinSize, paneSizing } from "./pane-style";
 import { RowSplitter } from "./row-splitter";
 import type { SplitterValues } from "./split-measure";
 import { isCollapsibleChild, measureSplit, splitterValues } from "./split-measure";
+import type { SplitMove } from "./split-move";
+import { moveSplit } from "./split-move";
 import type { SplitSession } from "./split-session";
 import { beginSplitSession, RESIZING } from "./split-session";
 import type { TabsetSlot } from "./tabset-slot";
@@ -96,11 +98,12 @@ const paneName = (child: LayoutChild | undefined): string | undefined =>
   child?.type === "tabset" ? (child.name ?? child.children[child.selected]?.name) : undefined;
 
 type RowSplit = {
-  begin: (boundary: number) => SplitSession | null;
+  begin: (boundary: number, splitter: HTMLElement) => SplitSession | null;
   collapsedIds: ReadonlySet<string>;
   describe: (boundary: number) => SplitterValues | null;
   elementRef: (element: HTMLDivElement | null) => void;
   fitIds: ReadonlySet<string>;
+  move: (boundary: number, change: SplitMove) => boolean;
   resizable: boolean;
   sizing: Array<PaneSizing>;
 };
@@ -182,37 +185,41 @@ const useRowSplit = (node: RowNode): RowSplit => {
   };
 
   const guard = useGestureGuard(node);
+  const options = { collapsedIds, dispatch, fitIds, gutter, node, snap, tabsetMinSize };
 
-  const begin = (boundary: number): SplitSession | null => {
-    const splitter = group ? childParts(group, PART.splitter)[boundary] : undefined;
+  // One gesture at a time on a split: its panes hold live sizes that the gesture, not the model, is still moving.
+  const idle = (): HTMLElement | null => (group?.hasAttribute(RESIZING) === false ? group : null);
 
-    // One gesture at a time on a split: a second would measure the first one's live sizes as its start.
-    return group && splitter && resizable && !group.hasAttribute(RESIZING)
+  const begin = (boundary: number, splitter: HTMLElement): SplitSession | null => {
+    const element = resizable ? idle() : null;
+
+    return element
       ? guard(
-          beginSplitSession(group, splitter, boundary, {
-            collapsedIds,
-            dispatch,
-            fitIds,
-            gutter,
-            node,
+          beginSplitSession(element, splitter, boundary, {
+            ...options,
             onLiveCollapse: showLive,
             onResize,
             preview,
-            snap,
-            tabsetMinSize,
           }),
         )
       : null;
   };
 
-  // Not mid-resize: the panes hold live sizes that the gesture, not the model, is still moving.
-  const describe = (boundary: number): SplitterValues | null =>
-    group && !group.hasAttribute(RESIZING)
-      ? splitterValues(
-          measureSplit(group, { collapsedIds, fitIds, gutter, node, tabsetMinSize }),
-          boundary,
-        )
-      : null;
+  const describe = (boundary: number): SplitterValues | null => {
+    const element = idle();
+
+    return element ? splitterValues(measureSplit(element, options), boundary) : null;
+  };
+
+  const move = (boundary: number, change: SplitMove): boolean => {
+    const element = resizable ? idle() : null;
+
+    if (element) {
+      moveSplit(element, boundary, change, options);
+    }
+
+    return element !== null;
+  };
 
   return {
     begin,
@@ -220,6 +227,7 @@ const useRowSplit = (node: RowNode): RowSplit => {
     describe,
     elementRef,
     fitIds,
+    move,
     resizable,
     sizing: paneSizing({ collapsedIds, gutter, node, tabsetMinSize }),
   };
@@ -229,7 +237,7 @@ const RowGroup = ({ isRoot = false, node, renderTabset }: RowGroupProps): ReactN
   const dispatch = useLayout((state) => state.dispatch);
   const documentId = useLayout((state) => state.documentId);
   const split = useRowSplit(node);
-  const { begin, collapsedIds, describe, elementRef, fitIds, resizable, sizing } = split;
+  const { begin, collapsedIds, describe, elementRef, fitIds, move, resizable, sizing } = split;
   const alone = isRoot && node.children.length === 1;
 
   const weightTotal = node.children.reduce(
@@ -261,7 +269,11 @@ const RowGroup = ({ isRoot = false, node, renderTabset }: RowGroupProps): ReactN
         <Fragment key={child.id}>
           {index > 0 ? (
             <RowSplitter
-              control={{ begin: () => begin(index - 1), describe: () => describe(index - 1) }}
+              control={{
+                begin: (splitter) => begin(index - 1, splitter),
+                describe: () => describe(index - 1),
+                move: (change) => move(index - 1, change),
+              }}
               controls={resizePanelId(documentId, node.children[index - 1]?.id ?? "")}
               disabled={!resizable || boundaryLocked(node, index)}
               label={paneName(node.children[index - 1])}

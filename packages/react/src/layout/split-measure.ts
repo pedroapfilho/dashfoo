@@ -79,10 +79,6 @@ const dimensionContext = (group: HTMLElement, size: number): DimensionContext =>
   };
 };
 
-/** What a collapsed pane opens to: it has no share of the split to yield from. */
-const minimumOf = (child: LayoutChild, context: DimensionContext, tabsetMinSize: number): number =>
-  child.min ? toPixels(child.min, context) : tabsetMinSize;
-
 /** The size an expanded pane would collapse to: the one it declares, or its measured tab strip. */
 const headerSizeOf = (
   child: LayoutChild,
@@ -121,23 +117,22 @@ const measureSplit = (
   const context = dimensionContext(group, horizontal ? group.offsetWidth : group.offsetHeight);
   const collapsed = node.children.map((child) => collapsedIds.has(child.id));
 
-  const minimums = yieldMinimums(
-    node.children.map((child, index) => {
-      if (collapsed[index] === true) {
-        return 0;
-      }
+  const declared = node.children.map((child) =>
+    child.min
+      ? toPixels(child.min, context)
+      : (descendantMinSize(child, node.orientation, tabsetMinSize, gutter) ?? 0),
+  );
 
-      return child.min
-        ? toPixels(child.min, context)
-        : (descendantMinSize(child, node.orientation, tabsetMinSize, gutter) ?? 0);
-    }),
+  const yielded = yieldMinimums(
+    declared.map((minimum, index) => (collapsed[index] === true ? 0 : minimum)),
     sizes.reduce((sum, size, index) => sum + (collapsed[index] === true ? 0 : size), 0),
   );
 
   const panes = node.children.map((child, index): SplitPane => {
     const isCollapsed = collapsed[index] === true;
     const size = sizes[index] ?? 0;
-    const min = isCollapsed ? minimumOf(child, context, tabsetMinSize) : (minimums[index] ?? 0);
+    // A collapsed pane opens to its whole minimum: it has no share of the split to yield from.
+    const min = (isCollapsed ? declared[index] : yielded[index]) ?? 0;
     const header = isCollapsed ? size : headerSizeOf(child, elements[index], context);
 
     return {

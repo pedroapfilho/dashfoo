@@ -99,7 +99,7 @@ const RowSplitter = ({
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>): void => {
     if (event.button === 0 && !disabled && !event.defaultPrevented) {
-      startSplitDrag(event.currentTarget, event.nativeEvent);
+      startSplitDrag(event.currentTarget, event.nativeEvent, measured.handleSettle);
     }
   };
 
@@ -142,10 +142,7 @@ const RowSplitter = ({
       onDoubleClick={handleDoubleClick}
       onFocus={measured.handleFocus}
       onKeyDown={handleKeyDown}
-      onLostPointerCapture={measured.handleSettle}
-      onPointerCancel={measured.handleSettle}
       onPointerDown={handlePointerDown}
-      onPointerUp={measured.handleSettle}
       ref={(element) => {
         registerSplitter(element, control);
       }}
