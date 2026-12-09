@@ -20,10 +20,10 @@ type TabsetTabStripProps = ComponentProps<"div">;
 /** Its empty space, between and around the tabs and toolbar controls, drags the whole tabset. */
 const TabsetTabStrip = forwardRef<HTMLDivElement, TabsetTabStripProps>(
   ({ style, ...props }, userRef): ReactNode => {
-    const { grip, label, node } = useTabsetDrag();
+    const { draggable, label, node } = useTabsetDrag();
 
     const { ref } = useNodeDraggable("tabset", node.id, {
-      disabled: !grip,
+      disabled: !draggable,
       handle: "header",
       label,
     });

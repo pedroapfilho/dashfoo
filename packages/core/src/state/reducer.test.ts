@@ -118,16 +118,96 @@ describe("reducer", () => {
   });
 
   test("adjustSplit sets a row's child weights", () => {
-    const next = reducer(baseModel(), { rowId: "root", type: "adjustSplit", weights: [70, 30] });
+    const next = reducer(baseModel(), {
+      children: [{ weight: 70 }, { weight: 30 }],
+      rowId: "root",
+      type: "adjustSplit",
+    });
 
     expect(next.layout.children.map((c) => c.weight)).toEqual([70, 30]);
   });
 
-  test("adjustSplit ignores extra weights past the row's child count", () => {
+  test("adjustSplit sets the definite sizes it names and leaves the rest", () => {
     const next = reducer(baseModel(), {
+      children: [{ size: { unit: "px", value: 280 }, weight: 1 }, { weight: 1 }],
       rowId: "root",
       type: "adjustSplit",
-      weights: [70, 30, 99],
+    });
+
+    expect(next.layout.children.map((c) => c.size)).toEqual([
+      { unit: "px", value: 280 },
+      undefined,
+    ]);
+  });
+
+  test("adjustSplit collapses and expands the children it names in the same step", () => {
+    const collapsible = reducer(baseModel(), {
+      attrs: { collapsible: true },
+      nodeId: "ts2",
+      type: "updateNodeAttributes",
+    });
+
+    const collapsed = reducer(collapsible, {
+      children: [{ weight: 3 }, { collapsed: true, weight: 1 }],
+      rowId: "root",
+      type: "adjustSplit",
+    });
+
+    expect(
+      collapsed.layout.children.map((c) => [c.weight, tabsetById(collapsed, c.id)?.collapsed]),
+    ).toEqual([
+      [3, undefined],
+      [1, true],
+    ]);
+
+    const expanded = reducer(collapsed, {
+      children: [{ weight: 1 }, { collapsed: false, weight: 1 }],
+      rowId: "root",
+      type: "adjustSplit",
+    });
+
+    expect(tabsetById(expanded, "ts2")?.collapsed).toBeUndefined();
+  });
+
+  test("adjustSplit can collapse one child while it opens the only other expanded one", () => {
+    const both = ["ts1", "ts2"].reduce(
+      (current, nodeId) =>
+        reducer(current, { attrs: { collapsible: true }, nodeId, type: "updateNodeAttributes" }),
+      baseModel(),
+    );
+
+    const start = reducer(both, { collapsed: true, tabsetId: "ts2", type: "setTabsetCollapsed" });
+
+    const swapped = reducer(start, {
+      children: [
+        { collapsed: true, weight: 1 },
+        { collapsed: false, weight: 1 },
+      ],
+      rowId: "root",
+      type: "adjustSplit",
+    });
+
+    expect(["ts1", "ts2"].map((id) => tabsetById(swapped, id)?.collapsed)).toEqual([
+      true,
+      undefined,
+    ]);
+  });
+
+  test("adjustSplit does not collapse a child that is not collapsible", () => {
+    const next = reducer(baseModel(), {
+      children: [{ collapsed: true, weight: 1 }, { weight: 1 }],
+      rowId: "root",
+      type: "adjustSplit",
+    });
+
+    expect(tabsetById(next, "ts1")?.collapsed).toBeUndefined();
+  });
+
+  test("adjustSplit ignores extra children past the row's child count", () => {
+    const next = reducer(baseModel(), {
+      children: [{ weight: 70 }, { weight: 30 }, { weight: 99 }],
+      rowId: "root",
+      type: "adjustSplit",
     });
 
     expect(next.layout.children).toHaveLength(2);
@@ -337,7 +417,13 @@ describe("reducer reports no change by identity", () => {
   test("adjustSplit with the current weights returns the same model", () => {
     const input = baseModel();
 
-    expect(reducer(input, { rowId: "root", type: "adjustSplit", weights: [60, 40] })).toBe(input);
+    expect(
+      reducer(input, {
+        children: [{ weight: 60 }, { weight: 40 }],
+        rowId: "root",
+        type: "adjustSplit",
+      }),
+    ).toBe(input);
   });
 
   test("maximizing a float's tabset returns the same model", () => {

@@ -19,6 +19,8 @@ export type {
   LayoutRootProps,
   LayoutRowsProps,
   LayoutTabsetProps,
+  ResizePreview,
+  SplitResizeEvent,
 } from "./layout/layout";
 
 export { Panel } from "./ui/panel";

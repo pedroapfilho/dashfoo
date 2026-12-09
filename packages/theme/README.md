@@ -154,10 +154,10 @@ The drag/dock indicator also reads two **optional** properties that are unset by
 default (they fall back to the value shown). Override them only to retune the
 indicator look:
 
-| Token                         | Fallback                                       | Controls                               |
-| ----------------------------- | ---------------------------------------------- | -------------------------------------- |
-| `--dashfoo-dock-border-width` | `1px`                                          | Indicator border width                 |
-| `--dashfoo-dock-transition`   | `left 60ms, top 60ms, width 60ms, height 60ms` | Indicator glide; set `none` to disable |
+| Token                         | Fallback       | Controls                              |
+| ----------------------------- | -------------- | ------------------------------------- |
+| `--dashfoo-dock-border-width` | `1px`          | Indicator border width                |
+| `--dashfoo-dock-transition`   | `opacity 60ms` | Indicator fade; set `none` to disable |
 
 The skin sets `--dashfoo-chip-width: 11rem` and `--dashfoo-chip-height: 2.25rem`
 on `[data-dashfoo="float-chip"]` itself, not in `tokens.css`, and sizes the chip
@@ -175,36 +175,36 @@ the chip, so the clamp matches the real size.
 If you'd rather write your own skin, target these attributes; they're stable and
 emitted by `@dashfoo/react` with zero imposed styling.
 
-| Selector                             | Element                                                                 |
-| ------------------------------------ | ----------------------------------------------------------------------- |
-| `[data-dashfoo="layout"]`            | Root layout container                                                   |
-| `[data-dashfoo="row"]`               | A resizable row/column group                                            |
-| `[data-dashfoo="splitter"]`          | Resize handle (also carries rrp's `[data-separator][aria-orientation]`) |
-| `[data-dashfoo="tabset"]`            | A tabbed pane (bordered surface); carries `data-tabset-id`              |
-| `[data-dashfoo="tabstrip"]`          | Tab strip row (tablist + trailing toolbar)                              |
-| `[data-dashfoo="tablist"]`           | Scrolling viewport around the `role="tablist"` span that owns the tabs  |
-| `[data-dashfoo="tab-item"]`          | A tab wrapper (label + close)                                           |
-| `[data-dashfoo="tab"]`               | The tab button                                                          |
-| `[data-dashfoo="tab-close"]`         | Close-tab control                                                       |
-| `[data-dashfoo="tab-rename"]`        | Inline rename input                                                     |
-| `[data-dashfoo="tabset-toolbar"]`    | Trailing toolbar in the strip                                           |
-| `[data-dashfoo="tabset-grip"]`       | Drag grip that moves the whole tabset                                   |
-| `[data-dashfoo="tabset-collapse"]`   | Collapse/expand toggle                                                  |
-| `[data-dashfoo="tabset-maximize"]`   | Maximize/restore toggle                                                 |
-| `[data-dashfoo="tabcontent"]`        | Active tab's content region                                             |
-| `[data-dashfoo="tab-overflow"]`      | "More tabs" overflow button                                             |
-| `[data-dashfoo="tab-overflow-root"]` | Overflow popper root                                                    |
-| `[data-dashfoo="tab-overflow-menu"]` | Overflow dropdown menu                                                  |
-| `[data-dashfoo="tab-overflow-item"]` | An overflow menu item                                                   |
-| `[data-dashfoo="panel"]`             | `Panel` helper root                                                     |
-| `[data-dashfoo="panel-header"]`      | `Panel` header row                                                      |
-| `[data-dashfoo="panel-title"]`       | `Panel` title                                                           |
-| `[data-dashfoo="panel-icon"]`        | `Panel` leading-icon slot                                               |
-| `[data-dashfoo="panel-badge"]`       | `Panel` live badge                                                      |
-| `[data-dashfoo="panel-body"]`        | `Panel` scrollable body                                                 |
-| `[data-dashfoo="dock-indicator"]`    | Live dock indicator (insertion line / split zone)                       |
-| `[data-dashfoo="drag-preview"]`      | The chip that follows the pointer while dragging                        |
-| `[data-dashfoo="icon"]`              | A built-in control icon (`svg`)                                         |
+| Selector                             | Element                                                                         |
+| ------------------------------------ | ------------------------------------------------------------------------------- |
+| `[data-dashfoo="layout"]`            | Root layout container                                                           |
+| `[data-dashfoo="row"]`               | A resizable row/column group                                                    |
+| `[data-dashfoo="splitter"]`          | Resize handle; `aria-orientation` gives its direction, `data-disabled` locks it |
+| `[data-dashfoo="tabset"]`            | A tabbed pane (bordered surface); carries `data-tabset-id`                      |
+| `[data-dashfoo="tabstrip"]`          | Tab strip row (tablist + trailing toolbar)                                      |
+| `[data-dashfoo="tablist"]`           | Scrolling viewport around the `role="tablist"` span that owns the tabs          |
+| `[data-dashfoo="tab-item"]`          | A tab wrapper (label + close)                                                   |
+| `[data-dashfoo="tab"]`               | The tab button                                                                  |
+| `[data-dashfoo="tab-close"]`         | Close-tab control                                                               |
+| `[data-dashfoo="tab-rename"]`        | Inline rename input                                                             |
+| `[data-dashfoo="tabset-toolbar"]`    | Trailing toolbar in the strip                                                   |
+| `[data-dashfoo="tabset-grip"]`       | Drag grip that moves the whole tabset                                           |
+| `[data-dashfoo="tabset-collapse"]`   | Collapse/expand toggle                                                          |
+| `[data-dashfoo="tabset-maximize"]`   | Maximize/restore toggle                                                         |
+| `[data-dashfoo="tabcontent"]`        | Active tab's content region                                                     |
+| `[data-dashfoo="tab-overflow"]`      | "More tabs" overflow button                                                     |
+| `[data-dashfoo="tab-overflow-root"]` | Overflow popper root                                                            |
+| `[data-dashfoo="tab-overflow-menu"]` | Overflow dropdown menu                                                          |
+| `[data-dashfoo="tab-overflow-item"]` | An overflow menu item                                                           |
+| `[data-dashfoo="panel"]`             | `Panel` helper root                                                             |
+| `[data-dashfoo="panel-header"]`      | `Panel` header row                                                              |
+| `[data-dashfoo="panel-title"]`       | `Panel` title                                                                   |
+| `[data-dashfoo="panel-icon"]`        | `Panel` leading-icon slot                                                       |
+| `[data-dashfoo="panel-badge"]`       | `Panel` live badge                                                              |
+| `[data-dashfoo="panel-body"]`        | `Panel` scrollable body                                                         |
+| `[data-dashfoo="dock-indicator"]`    | Live dock indicator (insertion line / split zone)                               |
+| `[data-dashfoo="drag-preview"]`      | The chip that follows the pointer while dragging                                |
+| `[data-dashfoo="icon"]`              | A built-in control icon (`svg`)                                                 |
 
 ### State selectors
 
@@ -219,7 +219,7 @@ Read state off standard ARIA and data attributes:
 - `[data-dashfoo="tabset"][data-dragging-source]`: a tabset being dragged by its grip
 - `[data-dashfoo="tabset"][data-tab-location="bottom"]`: a tabset with its strip on the bottom
 - `[data-dashfoo="float-titlebar"][data-editable]`: a float title bar you can drag (the skin shows the grab cursor only here)
-- `[data-separator][aria-orientation="vertical"]`: a column resize handle (also `horizontal`)
+- `[data-dashfoo="splitter"][aria-orientation="vertical"]`: a column resize handle (also `horizontal`)
 - `:focus-visible` / `:focus-within` for focus rings
 
 ## Notes
@@ -229,5 +229,5 @@ Read state off standard ARIA and data attributes:
 - **No JS API.** The package exports a `DASHFOO_THEME_VERSION` constant for
   tooling; everything else is CSS. There are no React components to import.
 - **Reduced motion** is honored: `@media (prefers-reduced-motion: reduce)` drops
-  the dock-indicator glide, the snap glide, and the float and chip entry
+  the dock-indicator fade, the snap glide, and the float and chip entry
   animation.

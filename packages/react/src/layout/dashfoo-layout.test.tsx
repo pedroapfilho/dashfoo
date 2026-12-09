@@ -97,7 +97,7 @@ describe("DashfooLayout", () => {
   test("renders resizable panels with a splitter between sibling regions", () => {
     const { container } = render(<DashfooLayout components={components} defaultModel={model()} />);
 
-    expect(container.querySelectorAll("[data-panel]").length).toBeGreaterThanOrEqual(2);
+    expect(container.querySelectorAll('[data-dashfoo="pane"]').length).toBeGreaterThanOrEqual(2);
     expect(container.querySelector('[data-dashfoo="splitter"]')).toBeInTheDocument();
   });
 

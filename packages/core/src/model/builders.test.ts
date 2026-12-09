@@ -172,3 +172,37 @@ describe("model", () => {
     expect(() => dashfooSchema.parse(m)).not.toThrow();
   });
 });
+
+describe("sizes", () => {
+  test("a number is pixels and a string is a CSS length", () => {
+    const built = tabset([tab("a", "A")], {
+      collapsedSize: "2.5rem",
+      collapseThreshold: 24,
+      max: "50%",
+      min: 180,
+      size: "30vw",
+    });
+
+    expect(built).toMatchObject({
+      collapsedSize: { unit: "rem", value: 2.5 },
+      collapseThreshold: { unit: "px", value: 24 },
+      max: { unit: "%", value: 50 },
+      min: { unit: "px", value: 180 },
+      size: { unit: "vw", value: 30 },
+    });
+  });
+
+  test("a row takes the same sizes", () => {
+    expect(row([], { size: "320px" }).size).toEqual({ unit: "px", value: 320 });
+  });
+
+  test("a string that is not a size throws rather than building a broken model", () => {
+    expect(() => tabset([tab("a", "A")], { size: "wide" })).toThrow(/not a size/v);
+    expect(() => tabset([tab("a", "A")], { size: "12pt" })).toThrow(/not a size/v);
+  });
+
+  test("an unset size leaves no key behind", () => {
+    expect(tabset([tab("a", "A")])).not.toHaveProperty("size");
+    expect(row([])).not.toHaveProperty("min");
+  });
+});

@@ -25,7 +25,7 @@ A **headless React docking-layout library** (tabs, tabsets, splits, drag-dock) �
 ## Layout
 
 - `packages/core` — framework-free engine: zod schemas, pure reducer (structuredClone + normalize), xstate v5 machines, tree/geometry/history/serialize. Published, ESM-only.
-- `packages/react` — `@dashfoo/react`: DashfooLayout on react-resizable-panels v4 + @dnd-kit/dom (`^0.5.0`, pre-1.0 — bump deliberately, the drag adapter is the only touch point). Published, ESM-only, "use client".
+- `packages/react` — `@dashfoo/react`: DashfooLayout on dashfoo's own resize engine (`layout/split-*.ts`, ADR 0006) + @dnd-kit/dom (`^0.5.0`, pre-1.0 — bump deliberately, the drag adapter is the only touch point). Published, ESM-only, "use client".
 - `packages/theme` — opt-in theme with prebuilt CSS and a Tailwind v4 source entry. Published through changesets.
 - `packages/config-typescript` + `packages/config-vitest` — `@repo/*` internal presets (tsconfig + vitest), never published or renamed.
 - `apps/demo-vite` — Vite + TanStack Router demo; Playwright e2e in `e2e/`.
@@ -72,13 +72,14 @@ Changesets: every user-visible change adds a `.changeset/*.md`; `release.yml` (c
 - @dnd-kit DragDropManager must be created in a `useState` initializer and destroyed in a `useInsertionEffect` cleanup (NOT `useEffect`) — StrictMode double-fires effect cleanups and a destroyed manager silently stops emitting drag events. See `packages/react/src/drag/drag-root.tsx`.
 - The dnd-kit Feedback plugin runs in overlay mode only: the chip element is assigned to `Feedback.overlay` at mount (`DragPreviewOverlay` in `packages/react/src/drag/drag-preview.tsx`), before any drag — Feedback's render effect fires synchronously at drag start, so a placeholder clone or a promoted source tab means the assignment came too late.
 - dnd-kit's CollisionObserver only computes collisions while `dragOperation.shape` is set, and the ONLY code in the library that sets it is the Feedback plugin — filtering Feedback out silently kills all droppable targeting (no indicator, no drops). Tabset droppables use dashfoo's occlusion-aware detector (`drag/topmost-collision.ts`); never a built-in geometric one, which would hit tabsets covered by floats.
-- react-resizable-panels v4 puts `aria-orientation` on the Separator and gives it no intrinsic size — themes must set width/height or the gutter collapses.
-- rrp v4 fires `onLayoutChanged` once on mount with the measured layout, flagged `isUserInteraction: false`; `stepResize` in `layout/use-snap-resize.ts` deliberately ignores every non-user `layoutChanged`.
+- The splitter (`layout/row-splitter.tsx`) carries `aria-orientation` and gets no intrinsic size from `styles.css` — themes must set width/height or the gutter collapses.
+- Pane sizes are CSS custom properties rendered from the model (`layout/pane-style.ts`). Custom properties inherit and panes nest, so `styles.css` resets each one to `initial` on `[data-dashfoo="pane"]`; a new pane property needs the same reset or a nested pane takes its ancestor's value.
+- A splitter drag writes `flex-grow` and `flex-basis` straight onto the pane elements and never through React; React renders only the `--dashfoo-pane-*` custom properties. Keep them apart: a live value written to a property React also renders goes stale whenever the committed value equals the previous one. Do not move the live values to custom properties: those inherit, so each frame would restyle the pane's whole subtree (measured: five times the style time on heavy content).
 - Drag is pointer-only by design (keyboard docking needs its own interaction model — see commit 8c9975b).
 
 ## Notable decisions
 
-- Primitives stay internal: `react-resizable-panels`, `@dnd-kit/dom` `^0.5.0`, and XState are installed dependencies behind the React adapters, never peers. The document has no machine: `useDashfooStore` holds core's pure `History` and owns persistence (ADR 0002 amendment, 2026-10). Core exports the framework-free drag/dock machine from `@dashfoo/core/internal`, with the other names only the React layer uses; applications use the reducer and the React store.
+- Primitives stay internal: `@dnd-kit/dom` `^0.5.0` and XState are installed dependencies behind the React adapters, never peers. Split resizing is dashfoo's own (ADR 0006): pure math in `packages/core/src/resize`, CSS layout from the model, and one committed action per gesture. The document has no machine: `useDashfooStore` holds core's pure `History` and owns persistence (ADR 0002 amendment, 2026-10). Core exports the framework-free drag/dock machine from `@dashfoo/core/internal`, with the other names only the React layer uses; applications use the reducer and the React store.
 - The model is the single source of truth: plain JSON-serializable object, invariants self-heal after every action.
 - Unlike the library template, this repo keeps Playwright e2e (extra `e2e.yml` workflow) — dnd-kit drag behavior is untestable in jsdom. `publish-checks.yml` adds typecheck + publint + @arethetypeswrong on the published packages.
 - This repo follows the fleet's `library` profile (template: `~/dev/acme-package`, verified by `~/dev/standy`).

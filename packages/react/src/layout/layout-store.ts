@@ -17,6 +17,8 @@ import type { DragGroupScope } from "../drag/drag-group";
 import type { TearOffHandler } from "../drag/tear-off";
 import type { TablistSpace } from "../tabset/tablist-space";
 
+import type { ResizePreview, SplitResizeEvent } from "./split-session";
+
 type LayoutState = {
   canDock: boolean;
   closableTabs: boolean;
@@ -33,12 +35,14 @@ type LayoutState = {
   keepMounted: boolean | "activity";
   maximizable: boolean;
   maximizedTabsetId: string | undefined;
+  onResize: ((event: SplitResizeEvent) => void) | undefined;
   onTearOff: TearOffHandler | undefined;
   renamableTabs: boolean;
   renderTab: (tab: TabNode) => ReactNode;
   renderTabLabel: ((tab: TabNode) => ReactNode) | undefined;
   renderTabsetToolbar: ((tabset: TabsetNode) => ReactNode) | undefined;
   resizableSplits: boolean;
+  resizePreview: ResizePreview;
   selectOnRemove: SelectOnRemove;
 
   snap: SnapConfig | null;

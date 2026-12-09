@@ -10,5 +10,5 @@
     "target": "ESNext",
     "types": ["node"]
   },
-  "include": ["vite.config.ts", "playwright.config.ts"]
+  "include": ["vite.config.ts", "playwright.config.ts", "playwright.bench.config.ts"]
 }

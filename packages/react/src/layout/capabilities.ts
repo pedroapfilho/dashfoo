@@ -4,6 +4,7 @@ import type { DragGroupScope } from "../drag/drag-group";
 import type { TearOffHandler } from "../drag/tear-off";
 
 import type { LayoutState } from "./layout-store";
+import type { ResizePreview, SplitResizeEvent } from "./split-session";
 
 const DEFAULT_TABSET_MIN_SIZE = 320;
 
@@ -22,10 +23,14 @@ type LayoutOptions = {
   /** `true` keeps inactive tabs mounted and hidden; `"activity"` keeps them in a hidden React `<Activity>`, which pauses their effects. */
   keepMounted?: boolean | "activity";
   maximizable?: boolean;
+  /** Called on every frame of a splitter drag with the split's live pixel sizes; the model changes once, on release. */
+  onResize?: (event: SplitResizeEvent) => void;
   /** Called when a tab or tabset is released outside the window; return `true` to remove it. */
   onTearOff?: TearOffHandler;
   renamableTabs?: boolean;
   resizableSplits?: boolean;
+  /** `"splitter"` moves only the splitter while it is dragged and resizes the panes on release. */
+  resizePreview?: ResizePreview;
   /** When false, the tree itself is frozen: no dragging, splitting or floating. Tabs stay closable and renamable. */
   restructurable?: boolean;
   snap?: SnapConfig;
@@ -86,9 +91,11 @@ const resolveLayoutOptions = (
     floatable: structural && options.floatable === true,
     keepMounted: options.keepMounted ?? false,
     maximizable: noneSwitchedOff(options.maximizable, global.tabSetEnableMaximize),
+    onResize: options.onResize,
     onTearOff: options.onTearOff,
     renamableTabs: noneSwitchedOff(editable, options.renamableTabs, global.tabEnableRename),
     resizableSplits: noneSwitchedOff(structural, options.resizableSplits, global.enableSplitResize),
+    resizePreview: options.resizePreview ?? "panes",
     snap: options.snap ?? global.snap ?? null,
     ...resolveGlobalOptions(global),
   };

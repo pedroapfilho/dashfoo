@@ -7,9 +7,8 @@ Import `@dashfoo/react/styles.css` once before your theme, including when buildi
 
 `@dashfoo/react` renders the dock as plain DOM with zero imposed styling: no
 class names, no inline colors, no default border on a tabset. Every structural
-element instead carries a `data-dashfoo="..."` attribute (and the resize
-splitters carry `data-separator` from react-resizable-panels). You style a skin
-by selecting on those attributes.
+element instead carries a `data-dashfoo="..."` attribute. You style a skin by
+selecting on those attributes.
 
 You have two paths:
 
@@ -99,47 +98,48 @@ Every value of `data-dashfoo` the renderer emits, what element carries it, and
 where it comes from. Read the right-hand column against the source files if you
 want to confirm a selector before you write the rule.
 
-| `data-dashfoo` value | Element                 | Role                                                                          |
-| -------------------- | ----------------------- | ----------------------------------------------------------------------------- |
-| `layout`             | root `<div>`            | The whole frame; the root the skin paints background, color, and font on.     |
-| `row`                | rrp `<Group>`           | A horizontal or vertical split container.                                     |
-| `tabset`             | `<div>`                 | One tiled region: strip over content. Carries `data-tabset-id`.               |
-| `tabstrip`           | `<div>`                 | The strip row: tablist plus trailing toolbar.                                 |
-| `tablist`            | `<div>`                 | The scrollable run of tabs, holding the `role="tablist"` marker.              |
-| `tab-item`           | `<span>`                | One tab's group: the tab button and its close button.                         |
-| `tab`                | `<button role="tab">`   | The selectable tab itself.                                                    |
-| `tab-close`          | `<button>`              | Per-tab close control.                                                        |
-| `tab-rename`         | `<input>`               | Inline rename editor, mounted on double-click.                                |
-| `tabset-toolbar`     | `<div>`                 | Trailing controls area in the strip.                                          |
-| `tabset-grip`        | `<button>`              | Drag grip that moves the whole tabset.                                        |
-| `tabset-float`       | `<button>`              | Floats the tabset into a movable overlay (shown when `floatable`).            |
-| `tabset-maximize`    | `<button>`              | Maximize / restore toggle.                                                    |
-| `tabcontent`         | `<div role="tabpanel">` | The active tab's content panel.                                               |
-| `tab-overflow`       | `<button>`              | "More tabs" button when the strip overflows.                                  |
-| `tab-overflow-root`  | `<div>`                 | Popper root for the overflow menu.                                            |
-| `tab-overflow-menu`  | `<div>`                 | The overflow dropdown.                                                        |
-| `tab-overflow-item`  | `<button>`              | One tab inside the overflow dropdown.                                         |
-| `panel`              | `<div>`                 | `Panel.Root` shell.                                                           |
-| `panel-header`       | `<div>`                 | `Panel.Header` row.                                                           |
-| `panel-title`        | `<span>`                | `Panel.Title` text.                                                           |
-| `panel-icon`         | `<span>`                | `Panel.Icon` leading slot.                                                    |
-| `panel-badge`        | `<span>`                | `Panel.Badge` trailing slot.                                                  |
-| `panel-body`         | `<div>`                 | `Panel.Body` scrollable content.                                              |
-| `float`              | `<div>`                 | A floating panel's elevated frame (overlaying the layout).                    |
-| `float-titlebar`     | `<div>`                 | The float's drag handle / title bar (grip + title + dock control).            |
-| `float-grip`         | `<span>`                | Drag-affordance dots in the title bar (decorative).                           |
-| `float-title`        | `<span>`                | The float's window title (its own name); double-click to rename.              |
-| `float-rename`       | `<input>`               | The inline title editor, shown while renaming a float.                        |
-| `float-minimize`     | `<button>`              | Collapses the float to a chip.                                                |
-| `float-dock`         | `<button>`              | Docks the floating panel back into the main layout.                           |
-| `float-body`         | `<div>`                 | The float's content area.                                                     |
-| `float-resize`       | `<div>`                 | An edge/corner resize handle on a float (eight in total).                     |
-| `float-chip`         | `<button>`              | A minimized float: a chip you click (or drag) to restore.                     |
-| `float-chip-label`   | `<span>`                | The chip's panel title.                                                       |
-| `dock-indicator`     | `<div>`                 | The drag overlay: insertion line or drop-zone pane.                           |
-| `drag-preview`       | `<div>`                 | The pointer-following chip while dragging; `pointer-events: none`.            |
-| `splitter`           | rrp `<Separator>`       | The resize handle between panels. Also matchable as `[data-separator]`.       |
-| `icon`               | `<svg aria-hidden>`     | The built-in close, grip, maximize, float, minimize, dock and overflow icons. |
+| `data-dashfoo` value | Element                  | Role                                                                              |
+| -------------------- | ------------------------ | --------------------------------------------------------------------------------- |
+| `layout`             | root `<div>`             | The whole frame; the root the skin paints background, color, and font on.         |
+| `row`                | `<div>`                  | A horizontal or vertical split container. `data-orientation` gives its axis.      |
+| `pane`               | `<div>`                  | One child of a split: a tabset or a nested row. `data-collapsed` while collapsed. |
+| `tabset`             | `<div>`                  | One tiled region: strip over content. Carries `data-tabset-id`.                   |
+| `tabstrip`           | `<div>`                  | The strip row: tablist plus trailing toolbar.                                     |
+| `tablist`            | `<div>`                  | The scrollable run of tabs, holding the `role="tablist"` marker.                  |
+| `tab-item`           | `<span>`                 | One tab's group: the tab button and its close button.                             |
+| `tab`                | `<button role="tab">`    | The selectable tab itself.                                                        |
+| `tab-close`          | `<button>`               | Per-tab close control.                                                            |
+| `tab-rename`         | `<input>`                | Inline rename editor, mounted on double-click.                                    |
+| `tabset-toolbar`     | `<div>`                  | Trailing controls area in the strip.                                              |
+| `tabset-grip`        | `<button>`               | Drag grip that moves the whole tabset.                                            |
+| `tabset-float`       | `<button>`               | Floats the tabset into a movable overlay (shown when `floatable`).                |
+| `tabset-maximize`    | `<button>`               | Maximize / restore toggle.                                                        |
+| `tabcontent`         | `<div role="tabpanel">`  | The active tab's content panel.                                                   |
+| `tab-overflow`       | `<button>`               | "More tabs" button when the strip overflows.                                      |
+| `tab-overflow-root`  | `<div>`                  | Popper root for the overflow menu.                                                |
+| `tab-overflow-menu`  | `<div>`                  | The overflow dropdown.                                                            |
+| `tab-overflow-item`  | `<button>`               | One tab inside the overflow dropdown.                                             |
+| `panel`              | `<div>`                  | `Panel.Root` shell.                                                               |
+| `panel-header`       | `<div>`                  | `Panel.Header` row.                                                               |
+| `panel-title`        | `<span>`                 | `Panel.Title` text.                                                               |
+| `panel-icon`         | `<span>`                 | `Panel.Icon` leading slot.                                                        |
+| `panel-badge`        | `<span>`                 | `Panel.Badge` trailing slot.                                                      |
+| `panel-body`         | `<div>`                  | `Panel.Body` scrollable content.                                                  |
+| `float`              | `<div>`                  | A floating panel's elevated frame (overlaying the layout).                        |
+| `float-titlebar`     | `<div>`                  | The float's drag handle / title bar (grip + title + dock control).                |
+| `float-grip`         | `<span>`                 | Drag-affordance dots in the title bar (decorative).                               |
+| `float-title`        | `<span>`                 | The float's window title (its own name); double-click to rename.                  |
+| `float-rename`       | `<input>`                | The inline title editor, shown while renaming a float.                            |
+| `float-minimize`     | `<button>`               | Collapses the float to a chip.                                                    |
+| `float-dock`         | `<button>`               | Docks the floating panel back into the main layout.                               |
+| `float-body`         | `<div>`                  | The float's content area.                                                         |
+| `float-resize`       | `<div>`                  | An edge/corner resize handle on a float (eight in total).                         |
+| `float-chip`         | `<button>`               | A minimized float: a chip you click (or drag) to restore.                         |
+| `float-chip-label`   | `<span>`                 | The chip's panel title.                                                           |
+| `dock-indicator`     | `<div>`                  | The drag overlay: insertion line or drop-zone pane.                               |
+| `drag-preview`       | `<div>`                  | The pointer-following chip while dragging; `pointer-events: none`.                |
+| `splitter`           | `<div role="separator">` | The resize handle between two panes. Focusable, with arrow-key resizing.          |
+| `icon`               | `<svg aria-hidden>`      | The built-in close, grip, maximize, float, minimize, dock and overflow icons.     |
 
 A few of these warrant detail.
 
@@ -310,55 +310,63 @@ pressed toggle a visible surface, e.g. with the hover tokens:
 
 ## The splitter
 
-The resize handle is a react-resizable-panels `<Separator>`. It carries both
-`data-dashfoo="splitter"` (dashfoo's hook) and `data-separator` with
-`aria-orientation` set by rrp. Orientation lives on the separator itself, so you
-read direction from the attribute rather than from the parent row.
+The resize handle is `data-dashfoo="splitter"`, a `role="separator"` element
+with `aria-orientation`. Orientation lives on the splitter itself, so you read
+direction from the attribute rather than from the parent row.
 
-| Selector                                          | Matches                                                                                                                                             |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[data-separator]`                                | Every splitter.                                                                                                                                     |
-| `[data-separator][aria-orientation="vertical"]`   | Splitter between side-by-side panels (drag left/right).                                                                                             |
-| `[data-separator][aria-orientation="horizontal"]` | Splitter between stacked panels (drag up/down).                                                                                                     |
-| `[data-separator="disabled"]`                     | Splitter in a non-resizable layout (`resizableSplits` / `editable` off). The theme keeps its gutter size but hides the grab pill and resize cursor. |
+| Selector                                                   | Matches                                                                                                                                                                                         |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[data-dashfoo="splitter"]`                                | Every splitter.                                                                                                                                                                                 |
+| `[data-dashfoo="splitter"][aria-orientation="vertical"]`   | Splitter between side-by-side panels (drag left/right).                                                                                                                                         |
+| `[data-dashfoo="splitter"][aria-orientation="horizontal"]` | Splitter between stacked panels (drag up/down).                                                                                                                                                 |
+| `[data-dashfoo="splitter"][data-disabled]`                 | Splitter in a non-resizable layout (`resizableSplits` / `editable` off) or beside a pane with `enableResize: false`. The theme keeps its gutter size but hides the grab pill and resize cursor. |
+| `[data-dashfoo="splitter"][data-dashfoo-crossing]`         | The splitter being dragged where it meets one of the other axis, so both splits move. `styles.css` gives it `cursor: move`.                                                                     |
+| `[data-dashfoo="splitter"][data-dashfoo-limit]`            | The splitter while the pointer is past where it can go: `left`, `right`, `up` or `down`, the way it overshot. `styles.css` points the cursor the only way the splitter can still move.          |
+| `[data-dashfoo="row"][data-dashfoo-resizing]`              | The split while one of its splitters is dragged. Use it to switch off transitions during a drag.                                                                                                |
 
 The handle is invisible by default. The theme gives it a wide hit area with the
 right cursor per orientation, then paints a thin pill with a `::before` so the
 visual grip is narrower than the grab target:
 
 ```css
-[data-separator] {
+[data-dashfoo="splitter"] {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   background: transparent;
 }
-[data-separator][aria-orientation="vertical"] {
+[data-dashfoo="splitter"][aria-orientation="vertical"] {
   width: var(--dashfoo-splitter-size);
   cursor: col-resize;
 }
-[data-separator][aria-orientation="horizontal"] {
+[data-dashfoo="splitter"][aria-orientation="horizontal"] {
   height: var(--dashfoo-splitter-size);
   cursor: row-resize;
 }
-[data-separator]::before {
+[data-dashfoo="splitter"]::before {
   content: "";
   background: var(--dashfoo-ring);
   border-radius: 9999px;
 }
-[data-separator][aria-orientation="vertical"]::before {
+[data-dashfoo="splitter"][aria-orientation="vertical"]::before {
   width: 2px;
   height: 2rem;
 }
-[data-separator][aria-orientation="horizontal"]::before {
+[data-dashfoo="splitter"][aria-orientation="horizontal"]::before {
   width: 2rem;
   height: 2px;
 }
-[data-separator]:hover::before {
+[data-dashfoo="splitter"]:hover::before {
   background: var(--dashfoo-foreground);
 }
 ```
+
+`styles.css` centres a hit area `--dashfoo-splitter-hit` wide on every splitter
+(`10px`, or `20px` under `@media (pointer: coarse)`), so even a hairline
+splitter is easy to grab; set the variable on `[data-dashfoo="splitter"]` to
+change it. With `resizePreview="splitter"` the splitter itself moves during a
+drag, so anything you paint on it previews the new boundary.
 
 A 16px grab target around a 2px grip keeps resize easy to hit while the visible
 line stays quiet. The hover rule raises contrast on the grip, not the whole
@@ -384,10 +392,10 @@ When [snapping](/the-model#global-attributes) is on and a drag locks the boundar
 to the grid, the adapter writes two transient attributes that the theme styles
 without inline color:
 
-| Selector                                             | Matches                                                                                                          |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `[data-separator][data-dashfoo-snapped="true"]`      | The splitter while its boundary is locked to a grid line. The grab pill takes `--dashfoo-snap` and grows.        |
-| `[data-dashfoo="row"][data-dashfoo-snapping="true"]` | The group during a snap. Its direct `[data-panel]` children glide onto the line via `--dashfoo-snap-transition`. |
+| Selector                                          | Matches                                                                                                                   |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `[data-dashfoo="splitter"][data-dashfoo-snapped]` | The splitter while its boundary is locked to a grid line. The grab pill takes `--dashfoo-snap` and grows.                 |
+| `[data-dashfoo="row"][data-dashfoo-snapping]`     | The group during a snap. Its direct `[data-dashfoo="pane"]` children glide onto the line via `--dashfoo-snap-transition`. |
 
 | Variable                    | Default fallback                               | Controls                                                                    |
 | --------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------- |
@@ -425,7 +433,7 @@ outside the layout. See the [API reference](/api-reference#usetabset--usetab--us
 
 While a tab or tabset is dragged, a single `data-dashfoo="dock-indicator"`
 element is positioned over the frame. It is the same element for the whole
-drag, so it glides from one tabset to the next. The library computes its
+drag and moves without a transition. The library computes its
 position and size from geometry and sets them on the element as the custom
 properties `--dashfoo-dock-left`, `--dashfoo-dock-top`, `--dashfoo-dock-width`
 and `--dashfoo-dock-height`, which `@dashfoo/react/styles.css` reads. When the
@@ -436,14 +444,14 @@ with `data-floating` when the target is inside a float) and reads every visual
 property from a CSS custom property with a neutral fallback. Set the
 variables to own the look without touching the element's selector.
 
-| Variable                      | Default fallback                                             | Controls                                                                  |
-| ----------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| `--dashfoo-dock-fill`         | `oklch(0.556 0 0 / 0.18)`                                    | Indicator background.                                                     |
-| `--dashfoo-dock-border`       | `oklch(0.708 0 0 / 0.75)`                                    | Indicator border color.                                                   |
-| `--dashfoo-dock-border-width` | `1px`                                                        | Indicator border width.                                                   |
-| `--dashfoo-dock-radius`       | `6px`                                                        | Indicator corner radius.                                                  |
-| `--dashfoo-dock-line-radius`  | `2px`                                                        | Insertion-line corner radius.                                             |
-| `--dashfoo-dock-transition`   | `left 60ms, top 60ms, width 60ms, height 60ms, opacity 60ms` | Position glide and idle fade; the theme sets `none` under reduced motion. |
+| Variable                      | Default fallback          | Controls                                               |
+| ----------------------------- | ------------------------- | ------------------------------------------------------ |
+| `--dashfoo-dock-fill`         | `oklch(0.556 0 0 / 0.18)` | Indicator background.                                  |
+| `--dashfoo-dock-border`       | `oklch(0.708 0 0 / 0.75)` | Indicator border color.                                |
+| `--dashfoo-dock-border-width` | `1px`                     | Indicator border width.                                |
+| `--dashfoo-dock-radius`       | `6px`                     | Indicator corner radius.                               |
+| `--dashfoo-dock-line-radius`  | `2px`                     | Insertion-line corner radius.                          |
+| `--dashfoo-dock-transition`   | `opacity 60ms`            | Idle fade; the theme sets `none` under reduced motion. |
 
 The indicator takes two visual forms from the same element. Dropping onto a tab
 strip paints a thin insertion line at the slot boundary, with
@@ -598,11 +606,11 @@ with their selected state, and the splitter. Everything else is refinement.
   color: oklch(0.145 0 0);
   font-weight: 500;
 }
-[data-separator][aria-orientation="vertical"] {
+[data-dashfoo="splitter"][aria-orientation="vertical"] {
   width: 8px;
   cursor: col-resize;
 }
-[data-separator][aria-orientation="horizontal"] {
+[data-dashfoo="splitter"][aria-orientation="horizontal"] {
   height: 8px;
   cursor: row-resize;
 }

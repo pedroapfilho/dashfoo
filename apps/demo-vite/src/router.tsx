@@ -39,6 +39,12 @@ const staticRoute = createRoute({
   path: "/static",
 });
 
+const sizingRoute = createRoute({
+  component: lazyRouteComponent(() => import("./pages/sizing"), "SizingPage"),
+  getParentRoute: () => rootRoute,
+  path: "/sizing",
+});
+
 const windowsRoute = createRoute({
   component: lazyRouteComponent(() => import("./pages/windows"), "WindowsPage"),
   getParentRoute: () => rootRoute,
@@ -51,6 +57,7 @@ const routeTree = rootRoute.addChildren([
   controlledRoute,
   rawRoute,
   staticRoute,
+  sizingRoute,
   windowsRoute,
 ]);
 

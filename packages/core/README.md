@@ -6,7 +6,7 @@ pure reducer, self-healing invariants, drop geometry, an undo/redo history, JSON
 serialization with validation, and the XState v5 drag/dock machine.
 
 This package has **no React**. It depends only on `zod` and `xstate`. The React
-bindings, the react-resizable-panels and @dnd-kit adapters, and all rendering live
+bindings, the resize gestures, the @dnd-kit adapter, and all rendering live
 in `@dashfoo/react`. You can drive this engine from any runtime (a worker, a test,
 a non-React UI) by dispatching actions and reading back the next model.
 
@@ -38,15 +38,21 @@ floating-panel node:
 
 | Node         | `type`     | Holds                                                                                    |
 | ------------ | ---------- | ---------------------------------------------------------------------------------------- |
-| `RowNode`    | `"row"`    | `children` (rows or tabsets), `orientation` (`row`/`column`), `weight?`                  |
-| `TabsetNode` | `"tabset"` | `children` (tabs), `selected` index, optional `min`/`max`/`weight`                       |
+| `RowNode`    | `"row"`    | `children` (rows or tabsets), `orientation` (`row`/`column`), optional sizing            |
+| `TabsetNode` | `"tabset"` | `children` (tabs), `selected` index, optional sizing and collapse attributes             |
 | `TabNode`    | `"tab"`    | `component`, `name`, `id`, optional `config` + `enable*` flags                           |
 | `FloatNode`  | `"float"`  | a floating panel: its own `layout` (`RowNode`), `geometry`, optional `name`, `minimized` |
 
 Rows nest (a row's child can be another row), which is how arbitrary tiled splits
 are represented. `floats` carry floating panels (see "Floating panels" below): each
 owns a full `RowNode` layout, so traversals and actions treat a float as a second
-root alongside `layout`. `min`/`max` are `Dimension` values (`{ unit, value }`) where
+root alongside `layout`.
+
+Sizing lives on rows and tabsets. `weight` is the share of the space left after
+sized siblings; `size` is a definite length the node keeps when its split
+resizes; `min` / `max` constrain it; `enableResize: false` locks it. A tabset
+also takes `collapsible`, `collapsed`, `collapsedSize` and `collapseThreshold`.
+Every length is a `Dimension` (`{ unit, value }`) where
 `unit` is one of `px`, `%`, `em`, `rem`, `vh`, `vw`. `global.tabSetMinSize` is
 the default tabset minimum size in pixels for renderers that honor it; the React
 adapter falls back to `320px` when it is omitted.
@@ -80,6 +86,11 @@ const m = model(
 A `tab`'s id defaults to its component name; `tabset`/`row` auto-generate an id
 when omitted. Output is schema-valid by construction.
 
+Every length option (`size`, `min`, `max`, `collapsedSize`, `collapseThreshold`)
+takes a number of pixels, a CSS length string, or a `Dimension`:
+`tabset(tabs, { size: "18rem", min: 160 })`. `toDimension(input)` is the same
+conversion on its own, and throws on a string that is not a size.
+
 ## The pure reducer
 
 `reducer(model, action)` is the canonical engine. It deep-copies the model with
@@ -96,30 +107,30 @@ Every mutation is one immutable, discriminated `Action`. The reducer is exhausti
 over the union; an unhandled case throws at runtime via `assertNever`. Validate
 untrusted payloads against `actionSchema` before dispatch.
 
-| `action.type`            | Effect                                                             |
-| ------------------------ | ------------------------------------------------------------------ |
-| `addNode`                | Insert a tab at a `DockLocation` (center / split-\*)               |
-| `moveNode`               | Remove a tab by `sourceId`, re-insert it at a dock target          |
-| `moveTabset`             | Remove a tabset by `sourceId`, re-dock it whole at a dock target   |
-| `selectTab`              | Set a tabset's `selected` index                                    |
-| `setActiveTabset`        | Mark the focused tabset                                            |
-| `setMaximizedTabset`     | Maximize one tabset (or clear with `null`)                         |
-| `setTabsetCollapsed`     | Collapse a `collapsible` tabset to its strip, or expand it         |
-| `renameTab`              | Change a tab's `name`                                              |
-| `deleteTab`              | Remove a tab                                                       |
-| `deleteTabset`           | Remove a whole tabset                                              |
-| `adjustSplit`            | Set the `weights` of a row's children (splitter drag)              |
-| `floatTab`               | Float a tab out into a new floating panel                          |
-| `floatTabset`            | Float a whole tabset (with its tabs) into a new floating panel     |
-| `dockFloat`              | Dock a float back as its own panel (or `center`-merge its tabs)    |
-| `moveFloat`              | Update a floating panel's stored rect (drag/resize)                |
-| `setFloatMinimized`      | Collapse a float to a chip, or restore it                          |
-| `renameFloat`            | Rename a floating panel's window title                             |
-| `tearOff`                | Remove a tab or tabset released outside the window                 |
-| `transferOut`            | Remove a tab or tabset dropped into another layout of a drag group |
-| `transferIn`             | Insert a tab or tabset dragged in from another layout              |
-| `updateNodeAttributes`   | Patch mutable attrs on a tab / tabset / row                        |
-| `updateGlobalAttributes` | Patch the `global` block                                           |
+| `action.type`            | Effect                                                                 |
+| ------------------------ | ---------------------------------------------------------------------- |
+| `addNode`                | Insert a tab at a `DockLocation` (center / split-\*)                   |
+| `moveNode`               | Remove a tab by `sourceId`, re-insert it at a dock target              |
+| `moveTabset`             | Remove a tabset by `sourceId`, re-dock it whole at a dock target       |
+| `selectTab`              | Set a tabset's `selected` index                                        |
+| `setActiveTabset`        | Mark the focused tabset                                                |
+| `setMaximizedTabset`     | Maximize one tabset (or clear with `null`)                             |
+| `setTabsetCollapsed`     | Collapse a `collapsible` tabset to its strip, or expand it             |
+| `renameTab`              | Change a tab's `name`                                                  |
+| `deleteTab`              | Remove a tab                                                           |
+| `deleteTabset`           | Remove a whole tabset                                                  |
+| `adjustSplit`            | Set a row's children: each `weight`, optionally `size` and `collapsed` |
+| `floatTab`               | Float a tab out into a new floating panel                              |
+| `floatTabset`            | Float a whole tabset (with its tabs) into a new floating panel         |
+| `dockFloat`              | Dock a float back as its own panel (or `center`-merge its tabs)        |
+| `moveFloat`              | Update a floating panel's stored rect (drag/resize)                    |
+| `setFloatMinimized`      | Collapse a float to a chip, or restore it                              |
+| `renameFloat`            | Rename a floating panel's window title                                 |
+| `tearOff`                | Remove a tab or tabset released outside the window                     |
+| `transferOut`            | Remove a tab or tabset dropped into another layout of a drag group     |
+| `transferIn`             | Insert a tab or tabset dragged in from another layout                  |
+| `updateNodeAttributes`   | Patch mutable attrs on a tab / tabset / row                            |
+| `updateGlobalAttributes` | Patch the `global` block                                               |
 
 The `DockLocation` union is `center` and
 `split-top`/`split-bottom`/`split-left`/`split-right`. A `center` drop
@@ -357,11 +368,60 @@ Exports: `resolveDropIntent`, `dropIndicator`; types `Direction`, `DragSubject`,
 `DropIntent`, `MeasuredLayout`, `MeasuredTabset`, `MeasuredStrip`, `MeasuredTab`,
 `DropIntentOptions`, `DropIndicator`.
 
+## Resizing a split
+
+The resize algorithm is pure and public, so any renderer can build a resizable
+split on it. Everything is in pixels along the split's axis.
+
+```ts
+import { resizeSplit, settleSplit, toPixels } from "@dashfoo/core";
+
+const panes = [
+  {
+    min: 160,
+    max: 420,
+    collapsible: true,
+    collapsedSize: 32,
+    collapseThreshold: 64,
+    collapsed: false,
+    locked: false,
+  },
+  {
+    min: 320,
+    max: Infinity,
+    collapsible: false,
+    collapsedSize: 0,
+    collapseThreshold: 0,
+    collapsed: false,
+    locked: false,
+  },
+];
+
+// Move the boundary after pane 0 by +80px from the layout the gesture started with.
+const layout = resizeSplit(panes, [240, 760], 0, 80); // { sizes: [320, 680], collapsed: [false, false] }
+
+// Back into the model's terms: weights on the row's own scale, sized nodes in their own unit.
+const children = settleSplit(rowNode, layout, context); // [{ weight: 0.64 }, { weight: 1.36 }]
+```
+
+| Function        | Signature                                        | Does                                                                                                                                                                    |
+| --------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `resizeSplit`   | `(panes, sizes, boundary, delta) => SplitLayout` | Moves one boundary. Space moves nearest pane first, stops at `min` / `max`, skips `locked` panes, and collapses or expands past the threshold. The total never changes. |
+| `settleSplit`   | `(row, layout, context) => SplitCommit`          | The `children` of an `adjustSplit` for a measured layout.                                                                                                               |
+| `collapseToFit` | `(panes, available) => Set<string>`              | Which collapsible panes to show collapsed so the minimums fit, last first, always leaving one expanded.                                                                 |
+| `yieldMinimums` | `(minimums, available) => Array<number>`         | Minimums scaled down in proportion when a split is too small for them.                                                                                                  |
+| `toPixels`      | `(dimension, context) => number`                 | A `Dimension` in pixels; `context` is the split size, font sizes and viewport it resolves against.                                                                      |
+| `fromPixels`    | `(pixels, unit, context) => Dimension`           | The inverse, rounded to two decimals.                                                                                                                                   |
+| `toCssLength`   | `(dimension) => string`                          | `{ unit: "rem", value: 18 }` → `"18rem"`.                                                                                                                               |
+
+`resizeSplit` always starts from the gesture's first layout, not the previous
+frame's, which is what lets a pane that collapsed mid-drag come back when the
+pointer does.
+
 ## Snapping
 
 Pure math for magnetic split-resize snapping, over ordered percentage arrays so
-it stays framework-free; the React adapter maps rrp's id-keyed layout to/from
-these arrays and supplies the dragged boundary index. The four functions are
+it stays framework-free; the React layer supplies the dragged boundary index. The four functions are
 exported from [`@dashfoo/core/internal`](#the-internal-entry-point).
 
 ```ts
@@ -416,7 +476,7 @@ if (canRedoHistory(history)) history = redoHistory(history);
 ```
 
 Every dispatched action is its own undo step; there is no coalescing. A splitter
-drag still lands as one step because react-resizable-panels v4 commits a single
+drag still lands as one step because the resize layer commits a single
 `adjustSplit` when the drag is released, not a per-frame stream. Any new dispatch
 clears the redo `future`. History keeps the most recent `HISTORY_LIMIT` (100) steps; older snapshots are dropped.
 
@@ -491,8 +551,12 @@ types `Dashfoo`, `DashfooInput`, `RowNodeInput`, `RowNode`, `TabsetNode`, `TabNo
 `FloatNode`, `Geometry`, `Dimension`, `SnapConfig`, `Unit`, `Orientation`,
 `GlobalAttributes`, `Node`, `Json`.
 
-`builders`: `model`, `row`, `tabset`, `tab`, `floatNode`; option types
-`ModelOptions`, `RowOptions`, `TabsetOptions`, `TabOptions`, `FloatOptions`.
+`builders`: `model`, `row`, `tabset`, `tab`, `floatNode`, `toDimension`; option types
+`ModelOptions`, `RowOptions`, `TabsetOptions`, `TabOptions`, `FloatOptions`; type `DimensionInput`.
+
+`resize`: `resizeSplit`, `settleSplit`, `collapseToFit`, `yieldMinimums`, `toPixels`,
+`fromPixels`, `toCssLength`; types `SplitPane`, `SplitLayout`, `SplitCommit`, `FitPane`,
+`DimensionContext`.
 
 `ids`: `createNodeId`, `createTabId`.
 
@@ -526,7 +590,7 @@ version, as `@dashfoo/react` does.
 
 `dock`: `dragDockMachine`, `dropAction`; types `DragState`, `DropResolution`.
 
-`snap`: `resolveSnapGrid`, `decideSnap`, `settleSnap`, `snapEnabled`;
+`snap`: `resolveSnapGrid`, `decideSnap`, `settleSnap`, `snapEnabled`, `snapSplit`;
 types `SnapGrid`, `SnapDecision`.
 
 `collapse`: `canCollapseTabset`. `detach`: `fallbackSelectedIndex`.

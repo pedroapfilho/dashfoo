@@ -28,3 +28,5 @@ export type { LayoutRenderers, LayoutRootProps } from "./layout-root";
 export type { RowViewProps as LayoutRowsProps } from "./row-view";
 
 export type { TabsetViewProps as LayoutTabsetProps } from "../tabset/tabset-view";
+
+export type { ResizePreview, SplitResizeEvent } from "./split-session";

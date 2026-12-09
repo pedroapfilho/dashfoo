@@ -10,6 +10,7 @@ import {
   Menu,
   Moon,
   Move,
+  Ruler,
   Sun,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -28,6 +29,7 @@ const NAV = [
   },
   { exact: false, icon: Blocks, label: "Raw primitives", to: "/raw" },
   { exact: false, icon: Lock, label: "Static layout", to: "/static" },
+  { exact: false, icon: Ruler, label: "Sizing", to: "/sizing" },
   { exact: false, icon: AppWindow, label: "Multiple windows", to: "/windows" },
 ] as const;
 

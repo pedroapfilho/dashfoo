@@ -2,6 +2,7 @@
 const PART = {
   floatOverlay: "float-overlay",
   layout: "layout",
+  pane: "pane",
   row: "row",
   splitter: "splitter",
   tab: "tab",

@@ -85,8 +85,16 @@ describe("history", () => {
 
   test("two successive resizes on the same row are two separate undo steps", () => {
     let history = createHistory(model());
-    history = dispatchToHistory(history, { rowId: "root", type: "adjustSplit", weights: [70, 30] });
-    history = dispatchToHistory(history, { rowId: "root", type: "adjustSplit", weights: [80, 20] });
+    history = dispatchToHistory(history, {
+      children: [{ weight: 70 }, { weight: 30 }],
+      rowId: "root",
+      type: "adjustSplit",
+    });
+    history = dispatchToHistory(history, {
+      children: [{ weight: 80 }, { weight: 20 }],
+      rowId: "root",
+      type: "adjustSplit",
+    });
     expect(weights(history.present)).toEqual([80, 20]);
 
     history = undoHistory(history);

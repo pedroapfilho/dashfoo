@@ -4,56 +4,56 @@ import type { TabNode } from "@dashfoo/core";
 import { warnOnce } from "@dashfoo/core/internal";
 import type { ComponentProps, ReactNode } from "react";
 import * as React from "react";
-import { forwardRef } from "react";
+import { forwardRef, memo } from "react";
 
 import { useLayout } from "../layout/layout-store";
 import { panelDomId, tabDomId } from "../lib/dom-ids";
 
 import { useTabset } from "./tabset-store";
 
-const TabPanel = ({
-  render,
-  tab,
-}: {
-  render?: (tab: TabNode) => ReactNode;
-  tab: TabNode;
-}): ReactNode => {
-  const renderTab = useLayout((state) => state.renderTab);
+/** Memoized on the tab, which only an action that edits it replaces, so the host's content renders for its own changes. */
+const TabPanel = memo(
+  ({ render, tab }: { render?: (tab: TabNode) => ReactNode; tab: TabNode }): ReactNode => {
+    const renderTab = useLayout((state) => state.renderTab);
 
-  return render ? render(tab) : renderTab(tab);
-};
+    return render ? render(tab) : renderTab(tab);
+  },
+);
+
+TabPanel.displayName = "TabPanel";
 
 /** `Activity` ships in React 19.2; the peer range still admits React 18. */
 const ActivityBoundary = "Activity" in React ? React.Activity : undefined;
 
-const RetainedTabPanel = ({
-  activity,
-  render,
-  selected,
-  tab,
-}: {
+type RetainedTabPanelProps = {
   activity: boolean;
   render?: (tab: TabNode) => ReactNode;
   selected: boolean;
   tab: TabNode;
-}): ReactNode => {
-  const panel = <TabPanel render={render} tab={tab} />;
-
-  if (!activity) {
-    return panel;
-  }
-
-  if (!ActivityBoundary) {
-    warnOnce(
-      "activity-unsupported",
-      'keepMounted="activity" needs React 19.2 or later; keeping inactive tabs mounted instead',
-    );
-
-    return panel;
-  }
-
-  return <ActivityBoundary mode={selected ? "visible" : "hidden"}>{panel}</ActivityBoundary>;
 };
+
+const RetainedTabPanel = memo(
+  ({ activity, render, selected, tab }: RetainedTabPanelProps): ReactNode => {
+    const panel = <TabPanel render={render} tab={tab} />;
+
+    if (!activity) {
+      return panel;
+    }
+
+    if (!ActivityBoundary) {
+      warnOnce(
+        "activity-unsupported",
+        'keepMounted="activity" needs React 19.2 or later; keeping inactive tabs mounted instead',
+      );
+
+      return panel;
+    }
+
+    return <ActivityBoundary mode={selected ? "visible" : "hidden"}>{panel}</ActivityBoundary>;
+  },
+);
+
+RetainedTabPanel.displayName = "RetainedTabPanel";
 
 type TabsetContentProps = Omit<ComponentProps<"div">, "children"> & {
   children?: (tab: TabNode) => ReactNode;

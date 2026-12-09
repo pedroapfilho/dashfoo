@@ -8,7 +8,11 @@ Current implementation: `@dnd-kit/dom` **^0.5.0** with registered droppables,
 the Feedback overlay plugin, and occlusion-aware collision detection. Feedback
 is required to provide the drag shape; removing it breaks collision targeting.
 The historical 0.4 update below describes an earlier adapter and is superseded.
-`react-resizable-panels` remains v4, and docking remains pointer-only.
+Docking remains pointer-only.
+
+The `react-resizable-panels` half of this ADR is superseded by
+[ADR 0006](./0006-own-resize-engine.md): dashfoo owns split resizing and the
+dependency is removed. Everything below about rrp is history.
 
 > **Amendment (2026-10, floats).** Moving and resizing a floating panel stays
 > a hand-written pointer gesture (`float/use-float-gesture.ts`), not a dnd-kit

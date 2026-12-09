@@ -83,13 +83,17 @@ const useBelowWidth = (
 
 const compactRow = (node: RowNode, orientation: Orientation): RowNode => {
   const children = node.children.map((child) =>
-    child.type === "row" ? compactRow(child, orientation) : { ...child, weight: 1 },
+    child.type === "row"
+      ? compactRow(child, orientation)
+      : { ...child, size: undefined, weight: 1 },
   );
 
   return {
     ...node,
     children,
     orientation,
+    // A size was chosen for the axis the split had, and compact turns every split onto one axis.
+    size: undefined,
     weight: children.reduce((sum, child) => sum + child.weight, 0),
   };
 };

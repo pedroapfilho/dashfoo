@@ -88,8 +88,10 @@ individual panel components.
 ## Fit and limitations
 
 Use dashfoo for editors, terminals, internal tools, and dashboards whose users
-need to arrange their workspace. A simple two-pane split may only need
-[react-resizable-panels](https://github.com/bvaughn/react-resizable-panels).
+need to arrange their workspace. A resizable split with no tabs or docking
+does not need a docking layout; a split library such as
+[react-resizable-panels](https://github.com/bvaughn/react-resizable-panels)
+is the smaller tool.
 A freeform coordinate grid is a different model; consider
 [react-grid-layout](https://github.com/react-grid-layout/react-grid-layout).
 
@@ -111,8 +113,8 @@ requires application-owned history. Widget state is separate from layout persist
 | `@dashfoo/react` | Layout, compound parts, hooks, persistence, and drag/resize adapters.                            | [API](./packages/react/README.md) |
 | `@dashfoo/theme` | Prebuilt CSS, a Tailwind v4 entry, and overridable design tokens.                                | [API](./packages/theme/README.md) |
 
-React and React DOM are peers. Zod, XState, dnd-kit, react-resizable-panels,
-and Zustand are installed transitively as package dependencies. They are not
+React and React DOM are peers. Zod, XState, dnd-kit and Zustand are installed
+transitively as package dependencies. Split resizing is dashfoo's own. They are not
 all bundled into the published JavaScript; your application bundler resolves them.
 Core exports its state machines for lower-level integrations. The React-facing
 layout/store API does not require primitive instances.

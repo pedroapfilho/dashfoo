@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { dockLocationSchema } from "../model/dock-location";
 import {
+  dimensionSchema,
   geometrySchema,
   globalAttributesSchema,
   tabNodeSchema,
@@ -10,7 +11,12 @@ import {
 
 import { mutableNodeAttrsSchema } from "./node-attrs";
 
-const splitWeightsSchema = z.array(z.number());
+/** One child of the row, in order: its weight, and its definite `size` or collapsed state when those change. */
+const splitChildSchema = z.object({
+  collapsed: z.boolean().optional(),
+  size: dimensionSchema.optional(),
+  weight: z.number(),
+});
 
 const actionSchema = z.discriminatedUnion("type", [
   z.object({
@@ -43,9 +49,9 @@ const actionSchema = z.discriminatedUnion("type", [
   z.object({ tabId: z.string(), type: z.literal("deleteTab") }),
   z.object({ tabsetId: z.string(), type: z.literal("deleteTabset") }),
   z.object({
+    children: z.array(splitChildSchema),
     rowId: z.string(),
     type: z.literal("adjustSplit"),
-    weights: splitWeightsSchema,
   }),
   z.object({
     attrs: mutableNodeAttrsSchema,

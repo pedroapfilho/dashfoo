@@ -87,6 +87,89 @@ TabsetTab.displayName = "TabsetTab";
 
 type TabsetTriggerProps = ComponentProps<"button">;
 
+type TabKeys = {
+  closable: boolean;
+  closeTab: (tabId: string) => void;
+  count: number;
+  from: number;
+  selectTab: (index: number, options?: { focus?: boolean }) => void;
+  tabId: string;
+};
+
+/** The index a navigation key moves the selection to, or `undefined` for any other key. */
+const keyTarget = (key: string, from: number, count: number, rtl: boolean): number | undefined => {
+  const previous = (from - 1 + count) % count;
+  const next = (from + 1) % count;
+
+  return new Map([
+    ["ArrowLeft", rtl ? next : previous],
+    ["ArrowRight", rtl ? previous : next],
+    ["End", count - 1],
+    ["Home", 0],
+  ]).get(key);
+};
+
+/** Arrows, Home and End move the selection; Delete closes a tab that can close. */
+const handleTabKey = (event: KeyboardEvent<HTMLButtonElement>, keys: TabKeys): void => {
+  if (event.defaultPrevented || keys.count === 0) {
+    return;
+  }
+
+  const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
+  const target = keyTarget(event.key, keys.from, keys.count, rtl);
+
+  if (target !== undefined) {
+    event.preventDefault();
+    keys.selectTab(target, { focus: true });
+  } else if (event.key === "Delete" && keys.closable) {
+    event.preventDefault();
+    keys.closeTab(keys.tabId);
+  }
+};
+
+type TriggerHandlers = Pick<TabsetTriggerProps, "onClick" | "onDoubleClick" | "onKeyDown">;
+
+/** The host's own handlers run first; a key it cancels with `preventDefault` is left alone. */
+const useTriggerHandlers = ({
+  onClick,
+  onDoubleClick,
+  onKeyDown,
+}: TriggerHandlers): Required<TriggerHandlers> => {
+  const { closable, index, renamable, tab } = useTab();
+  const closeTab = useTabset((state) => state.closeTab);
+  const count = useTabset((state) => state.node.children.length);
+  const selectTab = useTabset((state) => state.selectTab);
+  const startEditing = useTabset((state) => state.startEditing);
+  const visualSelected = useTabset((state) => state.visualSelected);
+
+  return {
+    onClick: (event) => {
+      onClick?.(event);
+      selectTab(index);
+    },
+    onDoubleClick: (event) => {
+      onDoubleClick?.(event);
+
+      if (renamable) {
+        startEditing(tab.id);
+      }
+    },
+    onKeyDown: (event) => {
+      onKeyDown?.(event);
+
+      handleTabKey(event, {
+        closable,
+        closeTab,
+        count,
+        // The visual index, not the model's: focus (`tabindex="0"`) sits at that one.
+        from: Math.max(visualSelected, 0),
+        selectTab,
+        tabId: tab.id,
+      });
+    },
+  };
+};
+
 const TabsetTrigger = forwardRef<HTMLButtonElement, TabsetTriggerProps>(
   (
     {
@@ -99,14 +182,13 @@ const TabsetTrigger = forwardRef<HTMLButtonElement, TabsetTriggerProps>(
     },
     userRef,
   ): ReactNode => {
-    const { draggable, index, renamable, tab } = useTab();
+    const { draggable, index, tab } = useTab();
     const node = useTabset((state) => state.node);
     const documentId = useTabset((state) => state.documentId);
     const editing = useTabset((state) => state.editingTabId === tab.id);
-    const selectTab = useTabset((state) => state.selectTab);
-    const startEditing = useTabset((state) => state.startEditing);
     const visualSelected = useTabset((state) => state.visualSelected);
     const renderTabLabel = useLayout((state) => state.renderTabLabel);
+    const handlers = useTriggerHandlers({ onClick, onDoubleClick, onKeyDown });
 
     const { ref } = useNodeDraggable("tab", tab.id, { disabled: !draggable, label: tab.name });
 
@@ -118,50 +200,6 @@ const TabsetTrigger = forwardRef<HTMLButtonElement, TabsetTriggerProps>(
 
     const selected = index === visualSelected;
 
-    const handleClick = (event: MouseEvent<HTMLButtonElement>): void => {
-      onClick?.(event);
-      selectTab(index);
-    };
-
-    const handleDoubleClick = (event: MouseEvent<HTMLButtonElement>): void => {
-      onDoubleClick?.(event);
-
-      if (renamable) {
-        startEditing(tab.id);
-      }
-    };
-
-    const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>): void => {
-      onKeyDown?.(event);
-      const count = node.children.length;
-
-      if (event.defaultPrevented || count === 0) {
-        return;
-      }
-
-      // The visual index, not the model's: focus (`tabindex="0"`) sits at that one.
-      const from = Math.max(visualSelected, 0);
-      const previous = (from - 1 + count) % count;
-      const next = (from + 1) % count;
-      const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
-
-      const targets = new Map([
-        ["ArrowLeft", rtl ? next : previous],
-        ["ArrowRight", rtl ? previous : next],
-        ["End", count - 1],
-        ["Home", 0],
-      ]);
-
-      const target = targets.get(event.key);
-
-      if (target === undefined) {
-        return;
-      }
-
-      event.preventDefault();
-      selectTab(target, { focus: true });
-    };
-
     return (
       <button
         aria-label={renderTabLabel ? tab.name : undefined}
@@ -172,9 +210,7 @@ const TabsetTrigger = forwardRef<HTMLButtonElement, TabsetTriggerProps>(
         data-dashfoo={PART.tab}
         data-tab-id={tab.id}
         id={tabDomId(documentId, node.id, tab.id)}
-        onClick={handleClick}
-        onDoubleClick={handleDoubleClick}
-        onKeyDown={handleKeyDown}
+        {...handlers}
         ref={refCallback}
         role="tab"
         tabIndex={selected ? 0 : -1}

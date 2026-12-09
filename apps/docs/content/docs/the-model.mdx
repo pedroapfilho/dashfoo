@@ -205,8 +205,8 @@ The three per-tab flags:
 
 ### Dimensions
 
-The `min` / `max` constraints on tabsets and rows are `Dimension` values, not
-raw numbers:
+Every length on a tabset or row (`size`, `min`, `max`, `collapsedSize`,
+`collapseThreshold`) is a `Dimension` value, not a raw number:
 
 ```ts
 type Dimension = {
@@ -217,13 +217,43 @@ type Dimension = {
 
 Carrying the unit alongside the value lets a constraint read `{ unit: "px", value: 320 }`
 or `{ unit: "%", value: 30 }` without an out-of-band convention about what the
-number means. All six units pass straight to react-resizable-panels, which
-resolves them: `em`/`rem` against the computed font size, `vh`/`vw` against the
-viewport. One nuance is px-only: the minimum dashfoo derives for a row from its
-descendant tabsets folds in only `px` mins, so a non-`px` `min` anywhere in that
-subtree opts it out of the derivation. As a shorthand, the `tabset()` and
-`row()` builders also accept a bare number for `min` / `max` and wrap it as
-`px`.
+number means. All six units are rendered as CSS lengths, so the browser
+resolves them: `%` against the split, `em`/`rem` against the computed font
+size, `vh`/`vw` against the viewport. One nuance is px-only: the minimum
+dashfoo derives for a row from its descendant tabsets folds in only `px` mins,
+so a non-`px` `min` anywhere in that subtree opts it out of the derivation. As a
+shorthand, the `tabset()` and `row()` builders accept a bare number (pixels) or
+a CSS length string such as `"30%"` or `"18rem"` for any of them.
+
+### Sizing a split
+
+A row shares its space among its children in two ways, and you can mix them:
+
+| Attribute           | On          | Meaning                                                                                      |
+| ------------------- | ----------- | -------------------------------------------------------------------------------------------- |
+| `weight`            | row, tabset | Share of the space left after sized siblings. Default `1`.                                   |
+| `size`              | row, tabset | A definite length the node keeps when its split resizes.                                     |
+| `min` / `max`       | row, tabset | Constraints on either kind.                                                                  |
+| `enableResize`      | row, tabset | `false` locks the node against every splitter.                                               |
+| `collapsedSize`     | tabset      | Its size while collapsed. Without one a collapsed tabset shrinks to its tab strip.           |
+| `collapseThreshold` | tabset      | How far past `min` a drag goes before it collapses. Default: half way to the collapsed size. |
+
+```ts
+row([
+  tabset([tab("files", "Files")], { size: 240, min: 160, collapsible: true }),
+  tabset([tab("editor", "Editor")], { weight: 2 }),
+  tabset([tab("preview", "Preview")]),
+]);
+```
+
+The sidebar is 240px and stays 240px when the window resizes; the editor and
+preview share what is left 2 to 1. Dragging the sidebar's splitter rewrites its
+`size` in pixels, and dragging the one between editor and preview rewrites
+their weights on the scale they already had. A `%` size is a share of the
+split, so it scales with it like a weight does.
+
+Because sizes are model attributes, they serialize, persist and render on the
+server with everything else. There is no separate layout store.
 
 ## Global attributes
 

@@ -1,7 +1,7 @@
 import { assertNever } from "../lib/assert-never";
 import { canCollapseTabset } from "../model/collapse";
 import { normalize } from "../model/invariants";
-import type { Dashfoo } from "../model/schema";
+import type { Dashfoo, RowNode, TabsetNode } from "../model/schema";
 import type { AttributedNode } from "../model/tree";
 import {
   collectTabsetsInRow,
@@ -17,13 +17,13 @@ import type { Action } from "./actions";
 import { removeNode, removeTab, removeTabset } from "./detach";
 import { dock } from "./docking";
 import { uniqueFloatName } from "./floats";
-import { jsonEqual } from "./json-equal";
 import type { MutableNodeAttrs } from "./node-attrs";
 import {
   mutableRowAttrsSchema,
   mutableTabAttrsSchema,
   mutableTabsetAttrsSchema,
 } from "./node-attrs";
+import { reuseEqual } from "./reuse-equal";
 
 const parseNodeAttrs = (node: AttributedNode, attrs: MutableNodeAttrs): MutableNodeAttrs => {
   switch (node.type) {
@@ -45,6 +45,40 @@ const parseNodeAttrs = (node: AttributedNode, attrs: MutableNodeAttrs): MutableN
   }
 };
 
+type AdjustSplit = Extract<Action, { type: "adjustSplit" }>;
+
+/**
+ * Weights and sizes first, so a child that collapses keeps what it expands
+ * back to. Then every expand before any collapse: a collapse is only allowed
+ * while a sibling stays expanded, and that sibling may be one this action opens.
+ */
+const adjustSplit = (row: RowNode, action: AdjustSplit): void => {
+  for (const [index, child] of row.children.entries()) {
+    const change = action.children.at(index);
+
+    child.weight = change?.weight ?? child.weight;
+
+    if (change?.size) {
+      child.size = change.size;
+    }
+  }
+
+  const named = (collapsed: boolean): Array<TabsetNode> =>
+    row.children.flatMap((child, index) =>
+      child.type === "tabset" && action.children.at(index)?.collapsed === collapsed ? [child] : [],
+    );
+
+  for (const tabset of named(false)) {
+    tabset.collapsed = undefined;
+  }
+
+  for (const tabset of named(true)) {
+    if (canCollapseTabset(row, tabset)) {
+      tabset.collapsed = true;
+    }
+  }
+};
+
 const applyAction = (draft: Dashfoo, action: Action): void => {
   switch (action.type) {
     case "addNode":
@@ -62,16 +96,8 @@ const applyAction = (draft: Dashfoo, action: Action): void => {
     case "adjustSplit": {
       const row = findRow(draft, action.rowId);
 
-      if (!row) {
-        return;
-      }
-
-      for (const [index, child] of row.children.entries()) {
-        const weight = action.weights.at(index);
-
-        if (weight !== undefined) {
-          child.weight = weight;
-        }
+      if (row) {
+        adjustSplit(row, action);
       }
 
       return;
@@ -205,16 +231,15 @@ const applyAction = (draft: Dashfoo, action: Action): void => {
 };
 
 /**
- * Returns `model` itself when the action changed nothing, so `history.dispatch`
- * can tell a no-op from an edit by identity. The comparison runs after
- * `normalize`, because only `normalize` knows which edits it will undo.
+ * Returns `model` itself when the action changed nothing, and keeps every node
+ * it left alone, so history tells a no-op from an edit and a view its own node's
+ * edits by identity. Runs after `normalize`, which alone knows the edits it undoes.
  */
 const reducer = (model: Dashfoo, action: Action): Dashfoo => {
   const draft = structuredClone(model);
   applyAction(draft, action);
-  const next = normalize(draft);
 
-  return jsonEqual(next, model) ? model : next;
+  return reuseEqual(model, normalize(draft));
 };
 
 export { reducer };

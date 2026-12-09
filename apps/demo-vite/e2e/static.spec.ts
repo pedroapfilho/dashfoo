@@ -36,7 +36,7 @@ test("a locked layout still selects tabs and maximizes tabsets", async ({ page }
 
 test("splitters are disabled in place: same gutter, no resize, no grab pill", async ({ page }) => {
   const splitter = page.locator('[data-dashfoo="splitter"]').first();
-  await expect(splitter).toHaveAttribute("data-separator", "disabled");
+  await expect(splitter).toHaveAttribute("data-disabled");
 
   const pillDisplay = await splitter.evaluate((el) => getComputedStyle(el, "::before").display);
   expect(pillDisplay).toBe("none");
@@ -111,8 +111,7 @@ test("unlocking restores editing without losing the layout", async ({ page }) =>
   await expect(page.getByRole("button", { name: "Close Canvas" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Move tabset" }).first()).toBeVisible();
   await expect(page.locator('[data-dashfoo="splitter"]').first()).not.toHaveAttribute(
-    "data-separator",
-    "disabled",
+    "data-disabled",
   );
 
   await page.getByRole("button", { name: "Close Detail" }).click();

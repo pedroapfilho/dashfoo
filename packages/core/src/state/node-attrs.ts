@@ -15,22 +15,28 @@ const mutableTabAttrsSchema = tabNodeSchema
 /** `weight` is re-declared, not picked: `.partial()` over a defaulted field still injects the default. */
 const mutableTabsetAttrsSchema = tabsetNodeSchema
   .pick({
+    collapsedSize: true,
+    collapseThreshold: true,
     collapsible: true,
     enableClose: true,
     enableDrag: true,
     enableMaximize: true,
+    enableResize: true,
     max: true,
     min: true,
     selected: true,
+    size: true,
   })
   .extend({ weight: z.number() })
   .partial();
 
 const mutableRowAttrsSchema = rowNodeSchema
   .pick({
+    enableResize: true,
     max: true,
     min: true,
     orientation: true,
+    size: true,
     snap: true,
   })
   .extend({ weight: z.number() })

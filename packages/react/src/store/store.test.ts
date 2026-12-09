@@ -260,6 +260,25 @@ describe("useDashfooStore (controlled)", () => {
     });
   });
 
+  test("a dispatch held from an earlier render reduces from the model on screen", () => {
+    const onModelChange = vi.fn<(model: Dashfoo) => void>();
+
+    const { rerender, result } = renderHook(
+      ({ current }) => useDashfooStore({ model: current, onModelChange }),
+      { initialProps: { current: model() } },
+    );
+
+    const { dispatch } = result.current;
+
+    rerender({ current: { ...model(), activeTabsetId: "ts2" } });
+
+    act(() => {
+      dispatch({ name: "Renamed", tabId: "t1", type: "renameTab" });
+    });
+
+    expect(onModelChange.mock.calls[0]?.[0].activeTabsetId).toBe("ts2");
+  });
+
   test("an action that changes nothing does not fire onModelChange", () => {
     const onModelChange = vi.fn<(model: Dashfoo) => void>();
 

@@ -2,10 +2,12 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 const aPanel = (page: Page): Locator =>
-  page.locator("[data-panel]").filter({ has: page.getByRole("tab", { name: "Canvas" }) });
+  page.locator('[data-dashfoo="pane"]').filter({ has: page.getByRole("tab", { name: "Canvas" }) });
 
 const bPanel = (page: Page): Locator =>
-  page.locator("[data-panel]").filter({ has: page.getByRole("tab", { name: "Activity" }) });
+  page
+    .locator('[data-dashfoo="pane"]')
+    .filter({ has: page.getByRole("tab", { name: "Activity" }) });
 
 const splitter = (page: Page): Locator => page.locator('[data-dashfoo="splitter"]').first();
 const rootGroup = (page: Page): Locator => page.locator('[data-dashfoo="row"]').first();
@@ -97,14 +99,14 @@ test("the splitter highlights while a snap is engaged and clears on release", as
   await page.mouse.down();
   await page.mouse.move(group.x + group.width * 0.27, y, { steps: 16 });
 
-  await expect(splitter(page)).toHaveAttribute("data-dashfoo-snapped", "true");
+  await expect(splitter(page)).toHaveAttribute("data-dashfoo-snapped");
 
-  await expect(rootGroup(page)).toHaveAttribute("data-dashfoo-snapping", "true");
+  await expect(rootGroup(page)).toHaveAttribute("data-dashfoo-snapping");
 
   await page.mouse.up();
 
-  await expect(splitter(page)).not.toHaveAttribute("data-dashfoo-snapped", "true");
-  await expect(rootGroup(page)).not.toHaveAttribute("data-dashfoo-snapping", "true");
+  await expect(splitter(page)).not.toHaveAttribute("data-dashfoo-snapped");
+  await expect(rootGroup(page)).not.toHaveAttribute("data-dashfoo-snapping");
 });
 
 test("with snapping off the boundary stays where it is dropped", async ({ page }) => {
@@ -160,7 +162,7 @@ test("the overview side column keeps descendant tabset minimum width", async ({ 
     .poll(() =>
       panelWidth(
         page
-          .locator("[data-panel]")
+          .locator('[data-dashfoo="pane"]')
           .filter({ has: page.getByRole("tab", { name: "Activity" }) })
           .last(),
       ),

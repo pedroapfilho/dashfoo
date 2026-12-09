@@ -2,7 +2,7 @@ import { FileJson, History, Layers, Move, Paintbrush, SlidersHorizontal } from "
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { DNDKIT_URL, LibLink, RRP_URL, XSTATE_URL, ZOD_URL } from "./lib-link";
+import { DNDKIT_URL, LibLink, XSTATE_URL, ZOD_URL } from "./lib-link";
 
 const FEATURES: Array<{ body: ReactNode; icon: LucideIcon; title: string }> = [
   {
@@ -33,11 +33,10 @@ const FEATURES: Array<{ body: ReactNode; icon: LucideIcon; title: string }> = [
   {
     body: (
       <>
-        <LibLink href={RRP_URL}>react-resizable-panels</LibLink>,{" "}
         <LibLink href={DNDKIT_URL}>@dnd-kit/dom</LibLink>,{" "}
         <LibLink href={XSTATE_URL}>XState v5</LibLink>, and <LibLink href={ZOD_URL}>zod</LibLink>{" "}
-        sit behind adapters. They are installed as dependencies; application code works with
-        dashfoo’s components and model.
+        sit behind adapters, and split resizing is dashfoo’s own. They are installed as
+        dependencies; application code works with dashfoo’s components and model.
       </>
     ),
     icon: Layers,

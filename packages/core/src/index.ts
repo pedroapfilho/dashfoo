@@ -16,9 +16,10 @@ export { dockZonePolygons, resolveDockTarget, zoneRect } from "./dock/geometry";
 
 export type { DockZone, Point, Rect } from "./dock/geometry";
 
-export { floatNode, model, row, tab, tabset } from "./model/builders";
+export { floatNode, model, row, tab, tabset, toDimension } from "./model/builders";
 
 export type {
+  DimensionInput,
   FloatOptions,
   ModelOptions,
   RowOptions,
@@ -77,6 +78,18 @@ export { fromJSON, parseModel, restoreModel, toJSON } from "./model/serialize";
 export type { MapTab, RestoreOptions } from "./model/serialize";
 
 export { standaloneModel } from "./model/standalone";
+
+export { fromPixels, toCssLength, toPixels } from "./resize/dimension";
+
+export type { DimensionContext } from "./resize/dimension";
+
+export { settleSplit } from "./resize/settle";
+
+export type { SplitCommit } from "./resize/settle";
+
+export { collapseToFit, resizeSplit, yieldMinimums } from "./resize/split";
+
+export type { FitPane, SplitLayout, SplitPane } from "./resize/split";
 
 export {
   collectRoots,

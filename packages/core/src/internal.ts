@@ -11,3 +11,7 @@ export { decideSnap, resolveSnapGrid, settleSnap, snapEnabled } from "./snap/sna
 export type { SnapDecision, SnapGrid } from "./snap/snap";
 
 export { fallbackSelectedIndex } from "./state/detach";
+
+export { snapSplit } from "./resize/settle";
+
+export { floorOf } from "./resize/split";
