@@ -142,13 +142,13 @@ describe("floating panels", () => {
 
     fireEvent.pointerDown(se, { buttons: 1, clientX: 100, clientY: 100, pointerId: 1 });
     fireEvent.pointerMove(panel, { buttons: 1, clientX: 160, clientY: 140, pointerId: 1 });
-    const draggedWidth = panel.style.getPropertyValue("--dashfoo-float-width");
-    expect(draggedWidth).not.toBe("");
+    expect(panel.style.width).toBe("260px");
 
     fireEvent.pointerMove(panel, { buttons: 0, clientX: 300, clientY: 260, pointerId: 1 });
     fireEvent.pointerMove(panel, { buttons: 0, clientX: 420, clientY: 380, pointerId: 1 });
 
-    expect(panel.style.getPropertyValue("--dashfoo-float-width")).toBe(draggedWidth);
+    expect(panel.style.width).toBe("");
+    expect(panel.style.getPropertyValue("--dashfoo-float-width")).toBe("260px");
   });
 
   test("a resize under a 2x scale moves the edge with the pointer, in layout pixels", () => {
@@ -169,9 +169,9 @@ describe("floating panels", () => {
     fireEvent.pointerDown(se, { buttons: 1, clientX: 480, clientY: 400, pointerId: 1 });
     fireEvent.pointerMove(panel, { buttons: 1, clientX: 560, clientY: 460, pointerId: 1 });
 
-    expect(panel.style.getPropertyValue("--dashfoo-float-width")).toBe("240px");
-    expect(panel.style.getPropertyValue("--dashfoo-float-height")).toBe("190px");
-    expect(panel.style.getPropertyValue("--dashfoo-float-left")).toBe("40px");
+    expect(panel.style.width).toBe("240px");
+    expect(panel.style.height).toBe("190px");
+    expect(panel.style.translate).toBe("0px");
   });
 
   test("a cancelled resize (OS took the pointer) reverts to the starting rect", () => {
@@ -193,9 +193,11 @@ describe("floating panels", () => {
 
     fireEvent.pointerDown(se, { buttons: 1, clientX: 100, clientY: 100, pointerId: 1 });
     fireEvent.pointerMove(panel, { buttons: 1, clientX: 180, clientY: 160, pointerId: 1 });
-    expect(panel.style.getPropertyValue("--dashfoo-float-width")).not.toBe(startWidth);
+    expect(panel.style.width).toBe("280px");
 
     fireEvent.pointerCancel(panel, { clientX: 180, clientY: 160, pointerId: 1 });
+    expect(panel.style.width).toBe("");
+    expect(panel.style.translate).toBe("");
     expect(panel.style.getPropertyValue("--dashfoo-float-width")).toBe(startWidth);
   });
 
@@ -218,10 +220,9 @@ describe("floating panels", () => {
 
     fireEvent.pointerDown(titleBar, { buttons: 1, clientX: 0, clientY: 0, pointerId: 1 });
 
-    const startWidth = panel.style.getPropertyValue("--dashfoo-float-width");
     fireEvent.pointerDown(se, { buttons: 1, clientX: 100, clientY: 100, pointerId: 2 });
     fireEvent.pointerMove(panel, { buttons: 1, clientX: 180, clientY: 160, pointerId: 2 });
-    expect(panel.style.getPropertyValue("--dashfoo-float-width")).not.toBe(startWidth);
+    expect(panel.style.width).toBe("280px");
   });
 
   test("dock-back returns the panel to the main layout", () => {

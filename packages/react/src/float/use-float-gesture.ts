@@ -8,25 +8,37 @@ import { isHTMLElement } from "../lib/dom";
 import { startsOnControl } from "../lib/interactive";
 
 import type { ResizeEdges, Scale, Size } from "./float-geometry";
-import {
-  clampToBounds,
-  floatGeometryStyle,
-  layoutScale,
-  resizeRect,
-  toLayoutRect,
-} from "./float-geometry";
+import { clampToBounds, layoutScale, resizeRect, toLayoutRect } from "./float-geometry";
 
 const TAP_SLOP = 4;
 
-const releaseCapture = (panel: HTMLElement, pointerId: number): void => {
+const LIVE_PROPERTIES = ["translate", "width", "height", "will-change"];
+
+/** Ends what a gesture put on the panel: the capture and the live styles, leaving what React rendered. */
+const release = (panel: HTMLElement, pointerId: number): void => {
   if (panel.hasPointerCapture(pointerId)) {
     panel.releasePointerCapture(pointerId);
   }
+
+  for (const property of LIVE_PROPERTIES) {
+    panel.style.removeProperty(property);
+  }
 };
 
-const applyGeometry = (panel: HTMLElement, geometry: Geometry): void => {
-  for (const [property, value] of Object.entries(floatGeometryStyle(geometry))) {
-    panel.style.setProperty(property, value);
+/**
+ * Never the `--dashfoo-float-*` properties React renders: those inherit, so each
+ * write would restyle everything inside the float, and a value React also
+ * renders goes stale when the host keeps the old geometry.
+ */
+const showLive = (panel: HTMLElement, { edges, latest, start }: Gesture): void => {
+  panel.style.setProperty("translate", `${latest.left - start.left}px ${latest.top - start.top}px`);
+
+  if (edges) {
+    panel.style.setProperty("width", `${latest.width}px`);
+    panel.style.setProperty("height", `${latest.height}px`);
+  } else {
+    // A layer of its own for the move, so each frame composites instead of repainting the float.
+    panel.style.setProperty("will-change", "translate");
   }
 };
 
@@ -63,7 +75,6 @@ type FloatGestureHandlers = {
   onPointerUp: (event: ReactPointerEvent) => void;
 };
 
-/** Writes the same `floatGeometryStyle` vars the panel renders, so a move never re-renders. */
 type FloatGesture = {
   handlers: FloatGestureHandlers;
   ref: (element: HTMLElement | null) => void;
@@ -85,7 +96,9 @@ const measureGestureStart = (
   const start = { height: size.height, left: rect.left, top: rect.top, width: size.width };
 
   return {
-    bounds: { height: parent?.clientHeight ?? 0, width: parent?.clientWidth ?? 0 },
+    bounds: parent
+      ? { height: parent.clientHeight, width: parent.clientWidth }
+      : { height: Infinity, width: Infinity },
     latest: start,
     scale,
     start,
@@ -118,7 +131,7 @@ const useFloatGesture = ({
     const prior = gestureRef.current;
 
     if (prior) {
-      releaseCapture(panel, prior.pointerId);
+      release(panel, prior.pointerId);
     }
 
     const gesture: Gesture = {
@@ -155,7 +168,7 @@ const useFloatGesture = ({
     const panel = panelRef.current;
 
     if (panel) {
-      releaseCapture(panel, event.pointerId);
+      release(panel, event.pointerId);
     }
 
     if (!gesture.moved) {
@@ -196,16 +209,15 @@ const useFloatGesture = ({
       }
     }
 
-    const next = gesture.edges
-      ? resizeRect(gesture.start, gesture.edges, dx, dy)
+    gesture.latest = gesture.edges
+      ? resizeRect(gesture.start, gesture.edges, { x: dx, y: dy }, gesture.bounds)
       : clampToBounds(
           { ...gesture.start, left: gesture.start.left + dx, top: gesture.start.top + dy },
           gesture.bounds,
           gesture.visible,
         );
 
-    gesture.latest = next;
-    applyGeometry(panel, next);
+    showLive(panel, gesture);
   };
 
   const handlePointerCancel = (event: ReactPointerEvent): void => {
@@ -217,11 +229,7 @@ const useFloatGesture = ({
     }
 
     gestureRef.current = null;
-    releaseCapture(panel, event.pointerId);
-
-    if (gesture.moved) {
-      applyGeometry(panel, geometry);
-    }
+    release(panel, event.pointerId);
   };
 
   return {
