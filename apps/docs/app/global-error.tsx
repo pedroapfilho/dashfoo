@@ -18,6 +18,7 @@ const GlobalError = ({ error, retry }: ErrorBoundaryProps) => {
             The dashfoo docs stopped unexpectedly. Try again, and if the problem continues, reload
             the page or come back in a few minutes.
           </p>
+          {/* oxlint-disable-next-line design-system/no-rebuilt-primitives -- styled by a CSS module so the error page renders without the app's styles, which Button needs */}
           <button className={styles.button} onClick={retry} type="button">
             Try again
           </button>

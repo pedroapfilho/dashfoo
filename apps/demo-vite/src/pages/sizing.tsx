@@ -45,7 +45,7 @@ const SizingPage = (): ReactNode => {
       actions={
         <>
           <output
-            className="text-foreground-muted dark:text-foreground-disabled font-mono text-xs"
+            className="text-foreground-muted font-mono text-xs"
             data-testid="resize-readout"
             ref={readout}
           />

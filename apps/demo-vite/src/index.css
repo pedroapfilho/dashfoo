@@ -42,36 +42,54 @@ summary {
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
     env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
+@theme {
+  --color-border-default: var(--color-neutral-200);
+  --color-border-faint: var(--color-neutral-200);
+  --color-border-strong: var(--color-neutral-300);
+  --color-foreground-decorative: var(--color-neutral-300);
+  --color-foreground-dim: var(--color-neutral-600);
+  --color-foreground-faint: var(--color-neutral-400);
+  --color-foreground-muted: var(--color-neutral-500);
+  --color-foreground-primary: var(--color-neutral-900);
+  --color-foreground-secondary: var(--color-neutral-700);
+  --color-foreground-strong: var(--color-neutral-950);
+  --color-foreground-subtle: var(--color-neutral-600);
+  --color-illustration-ink: var(--color-neutral-800);
+  --color-surface-disabled: var(--color-neutral-300);
+  --color-surface-hover: var(--color-neutral-200);
+  --color-surface-muted: var(--color-neutral-100);
+  --color-surface-raised: var(--color-white);
+  --color-surface-subtle: var(--color-neutral-50);
+  --color-surface-window: var(--color-neutral-100);
+}
+
 html[data-dashfoo-theme="dark"] {
   color-scheme: dark;
+
+  --color-border-default: var(--color-neutral-700);
+  --color-border-faint: var(--color-neutral-800);
+  --color-border-strong: var(--color-neutral-600);
+  --color-foreground-decorative: var(--color-neutral-600);
+  --color-foreground-dim: var(--color-neutral-500);
+  --color-foreground-faint: var(--color-neutral-500);
+  --color-foreground-muted: var(--color-neutral-400);
+  --color-foreground-primary: var(--color-neutral-100);
+  --color-foreground-secondary: var(--color-neutral-300);
+  --color-foreground-strong: var(--color-neutral-50);
+  --color-foreground-subtle: var(--color-neutral-300);
+  --color-illustration-ink: var(--color-neutral-100);
+  --color-surface-disabled: var(--color-neutral-600);
+  --color-surface-hover: var(--color-neutral-800);
+  --color-surface-muted: var(--color-neutral-800);
+  --color-surface-raised: var(--color-neutral-900);
+  --color-surface-subtle: var(--color-neutral-950);
+  --color-surface-window: var(--color-neutral-900);
 }
 
 @theme inline {
-  --color-border-default: var(--color-neutral-200);
-  --color-border-inverse: var(--color-neutral-600);
-  --color-border-inverse-faint: var(--color-neutral-800);
-  --color-border-inverse-subtle: var(--color-neutral-700);
-  --color-border-strong: var(--color-neutral-300);
-  --color-foreground-bright: var(--color-neutral-50);
-  --color-foreground-deep: var(--color-neutral-950);
-  --color-foreground-disabled: var(--color-neutral-400);
-  --color-foreground-inverse: var(--color-neutral-100);
-  --color-foreground-muted: var(--color-neutral-500);
-  --color-foreground-pale: var(--color-neutral-300);
-  --color-foreground-primary: var(--color-neutral-900);
-  --color-foreground-secondary: var(--color-neutral-700);
-  --color-foreground-subtle: var(--color-neutral-600);
-  --color-illustration-ink: var(--color-neutral-800);
-  --color-illustration-inverse: var(--color-neutral-100);
+  --color-fixture-foreground: var(--color-neutral-900);
+  --color-fixture-surface: var(--color-neutral-200);
   --color-success-indicator: var(--color-emerald-500);
-  --color-surface-deep: var(--color-neutral-950);
-  --color-surface-dim: var(--color-neutral-600);
-  --color-surface-disabled: var(--color-neutral-300);
-  --color-surface-hover: var(--color-neutral-200);
-  --color-surface-inverse: var(--color-neutral-900);
-  --color-surface-muted: var(--color-neutral-100);
-  --color-surface-raised-inverse: var(--color-neutral-800);
-  --color-surface-subtle: var(--color-neutral-50);
 }
 
 @theme {

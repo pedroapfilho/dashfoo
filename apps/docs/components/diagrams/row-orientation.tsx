@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { cn } from "../../lib/cn";
+
 import { DiagramFigure, Gutter } from "./diagram-figure";
 
 const MiniPane = ({ label }: { label: string }) => (
@@ -21,9 +23,10 @@ const Variant = ({ children, detail, orientation }: VariantProps) => (
   <div>
     <div
       aria-hidden
-      className={`bg-docs-secondary/50 flex aspect-16/10 overflow-hidden rounded-md border p-1 ${
-        orientation === "column" ? "flex-col" : ""
-      }`}
+      className={cn(
+        "bg-docs-secondary/50 flex aspect-16/10 overflow-hidden rounded-md border p-1",
+        orientation === "column" && "flex-col",
+      )}
     >
       {children}
     </div>
