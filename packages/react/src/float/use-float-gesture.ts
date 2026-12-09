@@ -12,15 +12,14 @@ import { clampToBounds, layoutScale, resizeRect, toLayoutRect } from "./float-ge
 
 const TAP_SLOP = 4;
 
-const releaseCapture = (panel: HTMLElement, pointerId: number): void => {
+const LIVE_PROPERTIES = ["translate", "width", "height", "will-change"];
+
+/** Ends what a gesture put on the panel: the capture and the live styles, leaving what React rendered. */
+const release = (panel: HTMLElement, pointerId: number): void => {
   if (panel.hasPointerCapture(pointerId)) {
     panel.releasePointerCapture(pointerId);
   }
-};
 
-const LIVE_PROPERTIES = ["translate", "width", "height", "will-change"];
-
-const clearLive = (panel: HTMLElement): void => {
   for (const property of LIVE_PROPERTIES) {
     panel.style.removeProperty(property);
   }
@@ -37,6 +36,9 @@ const showLive = (panel: HTMLElement, { edges, latest, start }: Gesture): void =
   if (edges) {
     panel.style.setProperty("width", `${latest.width}px`);
     panel.style.setProperty("height", `${latest.height}px`);
+  } else {
+    // A layer of its own for the move, so each frame composites instead of repainting the float.
+    panel.style.setProperty("will-change", "translate");
   }
 };
 
@@ -94,7 +96,9 @@ const measureGestureStart = (
   const start = { height: size.height, left: rect.left, top: rect.top, width: size.width };
 
   return {
-    bounds: { height: parent?.clientHeight ?? 0, width: parent?.clientWidth ?? 0 },
+    bounds: parent
+      ? { height: parent.clientHeight, width: parent.clientWidth }
+      : { height: Infinity, width: Infinity },
     latest: start,
     scale,
     start,
@@ -127,8 +131,7 @@ const useFloatGesture = ({
     const prior = gestureRef.current;
 
     if (prior) {
-      releaseCapture(panel, prior.pointerId);
-      clearLive(panel);
+      release(panel, prior.pointerId);
     }
 
     const gesture: Gesture = {
@@ -165,8 +168,7 @@ const useFloatGesture = ({
     const panel = panelRef.current;
 
     if (panel) {
-      releaseCapture(panel, event.pointerId);
-      clearLive(panel);
+      release(panel, event.pointerId);
     }
 
     if (!gesture.moved) {
@@ -204,8 +206,6 @@ const useFloatGesture = ({
 
       if (!gesture.edges) {
         panel.setPointerCapture(gesture.pointerId);
-        // A layer of its own for the move, so each frame composites instead of repainting the float.
-        panel.style.setProperty("will-change", "translate");
       }
     }
 
@@ -229,8 +229,7 @@ const useFloatGesture = ({
     }
 
     gestureRef.current = null;
-    releaseCapture(panel, event.pointerId);
-    clearLive(panel);
+    release(panel, event.pointerId);
   };
 
   return {

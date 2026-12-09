@@ -92,27 +92,47 @@ const RESIZE_HANDLES: ReadonlyArray<{ edges: ResizeEdges; key: string }> = [
   { edges: { x: -1, y: 1 }, key: "sw" },
 ];
 
-/** An edge stops at the overlay's own edge; an unstyled overlay has no box and bounds nothing. */
-const resizeRect = (start: Geometry, edges: ResizeEdges, travel: Scale, bounds: Size): Geometry => {
-  let { height, left, top, width } = start;
+type Travel = { x: number; y: number };
 
-  if (edges.x === 1) {
-    const room = bounds.width > 0 ? bounds.width - start.left : Infinity;
-    width = Math.max(MIN_WIDTH, Math.min(start.width + travel.x, room));
-  } else if (edges.x === -1) {
-    width = Math.max(MIN_WIDTH, Math.min(start.width - travel.x, start.left + start.width));
-    left = Math.max(0, start.left + (start.width - width));
+type Span = { size: number; start: number };
+
+type SpanLimits = { bound: number; minimum: number };
+
+/** One axis of a resize: the dragged edge stops at the overlay's edge and the other one stays put. */
+const resizeSpan = (
+  span: Span,
+  edge: -1 | 0 | 1,
+  travel: number,
+  { bound, minimum }: SpanLimits,
+): Span => {
+  if (edge === 0) {
+    return span;
   }
 
-  if (edges.y === 1) {
-    const room = bounds.height > 0 ? bounds.height - start.top : Infinity;
-    height = Math.max(MIN_HEIGHT, Math.min(start.height + travel.y, room));
-  } else if (edges.y === -1) {
-    height = Math.max(MIN_HEIGHT, Math.min(start.height - travel.y, start.top + start.height));
-    top = Math.max(0, start.top + (start.height - height));
-  }
+  const end = span.start + span.size;
+  const room = edge === 1 ? bound - span.start : end;
+  const size = Math.max(minimum, Math.min(span.size + edge * travel, room));
 
-  return { height, left, top, width };
+  return { size, start: edge === 1 ? span.start : Math.max(0, end - size) };
+};
+
+const resizeRect = (
+  start: Geometry,
+  edges: ResizeEdges,
+  travel: Travel,
+  bounds: Size,
+): Geometry => {
+  const x = resizeSpan({ size: start.width, start: start.left }, edges.x, travel.x, {
+    bound: bounds.width,
+    minimum: MIN_WIDTH,
+  });
+
+  const y = resizeSpan({ size: start.height, start: start.top }, edges.y, travel.y, {
+    bound: bounds.height,
+    minimum: MIN_HEIGHT,
+  });
+
+  return { height: y.size, left: x.start, top: y.start, width: x.size };
 };
 
 export { clampToBounds, layoutScale, measureFloatRect, RESIZE_HANDLES, resizeRect, toLayoutRect };
