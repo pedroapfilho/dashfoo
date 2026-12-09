@@ -154,10 +154,10 @@ The drag/dock indicator also reads two **optional** properties that are unset by
 default (they fall back to the value shown). Override them only to retune the
 indicator look:
 
-| Token                         | Fallback                                       | Controls                               |
-| ----------------------------- | ---------------------------------------------- | -------------------------------------- |
-| `--dashfoo-dock-border-width` | `1px`                                          | Indicator border width                 |
-| `--dashfoo-dock-transition`   | `left 60ms, top 60ms, width 60ms, height 60ms` | Indicator glide; set `none` to disable |
+| Token                         | Fallback       | Controls                              |
+| ----------------------------- | -------------- | ------------------------------------- |
+| `--dashfoo-dock-border-width` | `1px`          | Indicator border width                |
+| `--dashfoo-dock-transition`   | `opacity 60ms` | Indicator fade; set `none` to disable |
 
 The skin sets `--dashfoo-chip-width: 11rem` and `--dashfoo-chip-height: 2.25rem`
 on `[data-dashfoo="float-chip"]` itself, not in `tokens.css`, and sizes the chip
@@ -229,5 +229,5 @@ Read state off standard ARIA and data attributes:
 - **No JS API.** The package exports a `DASHFOO_THEME_VERSION` constant for
   tooling; everything else is CSS. There are no React components to import.
 - **Reduced motion** is honored: `@media (prefers-reduced-motion: reduce)` drops
-  the dock-indicator glide, the snap glide, and the float and chip entry
+  the dock-indicator fade, the snap glide, and the float and chip entry
   animation.

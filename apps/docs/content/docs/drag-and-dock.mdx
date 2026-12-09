@@ -542,8 +542,8 @@ to dock.
 ## Styling the indicator
 
 The drop indicator carries `data-dashfoo="dock-indicator"`. It is one element
-for the whole drag, rendered by the drag root rather than inside a tabset, so a
-transition slides it from one tabset to the next. Off every target it stays
+for the whole drag, rendered by the drag root rather than inside a tabset, and
+it moves without a transition, so it is never behind the pointer. Off every target it stays
 where it last was with `data-idle` (and `opacity: 0`), so it fades instead of
 vanishing, and it unmounts when the drag ends. Following the headless contract,
 the adapter sets only its geometry, as the custom properties
@@ -553,17 +553,17 @@ in `styles.css` too: `auto`, beneath floats, and `2` with `data-floating` when
 the target is inside a float. Every visual property is
 an overridable CSS custom property with a neutral fallback:
 
-| Variable                      | Default                                                      | Applies to                  |
-| ----------------------------- | ------------------------------------------------------------ | --------------------------- |
-| `--dashfoo-dock-fill`         | `oklch(0.556 0 0 / 0.18)`                                    | insertion line + split band |
-| `--dashfoo-dock-border`       | `oklch(0.708 0 0 / 0.75)`                                    | insertion line + split band |
-| `--dashfoo-dock-border-width` | `1px`                                                        | insertion line + split band |
-| `--dashfoo-dock-radius`       | `6px`                                                        | split band                  |
-| `--dashfoo-dock-line-radius`  | `2px`                                                        | insertion line              |
-| `--dashfoo-dock-transition`   | `left 60ms, top 60ms, width 60ms, height 60ms, opacity 60ms` | every form                  |
+| Variable                      | Default                   | Applies to                  |
+| ----------------------------- | ------------------------- | --------------------------- |
+| `--dashfoo-dock-fill`         | `oklch(0.556 0 0 / 0.18)` | insertion line + split band |
+| `--dashfoo-dock-border`       | `oklch(0.708 0 0 / 0.75)` | insertion line + split band |
+| `--dashfoo-dock-border-width` | `1px`                     | insertion line + split band |
+| `--dashfoo-dock-radius`       | `6px`                     | split band                  |
+| `--dashfoo-dock-line-radius`  | `2px`                     | insertion line              |
+| `--dashfoo-dock-transition`   | `opacity 60ms`            | every form                  |
 
-`--dashfoo-dock-transition` controls how the indicator glides between
-positions and fades while idle; set it to `none` to disable the movement, for example under
+`--dashfoo-dock-transition` controls how the indicator fades while idle;
+set it to `none` to disable the fade, for example under
 `prefers-reduced-motion`. Override these variables on your theme's
 `[data-dashfoo="dock-indicator"]` rule to control the look. The
 [theming guide](/theming) has worked recipes.
