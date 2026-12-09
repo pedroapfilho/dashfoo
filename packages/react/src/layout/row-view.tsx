@@ -4,8 +4,9 @@ import type { RowNode, SnapConfig, TabsetNode } from "@dashfoo/core";
 import { collectTabsetsInRow } from "@dashfoo/core";
 import { resolveSnapGrid } from "@dashfoo/core/internal";
 import type { ReactNode } from "react";
-import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { shallow } from "zustand/shallow";
 
 import { useTabsetDroppable } from "../drag/drag-hooks";
 import { resizePanelId } from "../lib/dom-ids";
@@ -46,16 +47,28 @@ type RowPaneContentProps = Pick<RowViewProps, "renderTabset"> & {
   slot: TabsetSlot;
 };
 
-/** A nested row, or a tabset told what its split allows it. */
-const RowPaneContent = ({ child, renderTabset, slot }: RowPaneContentProps): ReactNode =>
-  child.type === "row" ? (
-    // oxlint-disable-next-line no-use-before-define -- RowGroup and its panes recurse into each other
-    <RowGroup node={child} renderTabset={renderTabset} />
-  ) : (
-    <TabsetSlotContext.Provider value={slot}>
-      {tabsetView(child, renderTabset)}
-    </TabsetSlotContext.Provider>
-  );
+/**
+ * A nested row, or a tabset told what its split allows it. Rendered again only
+ * for a node an action replaced or a slot whose values changed, so an edit
+ * renders the panes on its way and no others.
+ */
+const RowPaneContent = memo(
+  ({ child, renderTabset, slot }: RowPaneContentProps): ReactNode =>
+    child.type === "row" ? (
+      // oxlint-disable-next-line no-use-before-define -- RowGroup and its panes recurse into each other
+      <RowGroup node={child} renderTabset={renderTabset} />
+    ) : (
+      <TabsetSlotContext.Provider value={slot}>
+        {tabsetView(child, renderTabset)}
+      </TabsetSlotContext.Provider>
+    ),
+  (before, after) =>
+    before.child === after.child &&
+    before.renderTabset === after.renderTabset &&
+    shallow(before.slot, after.slot),
+);
+
+RowPaneContent.displayName = "RowPaneContent";
 
 type RowPaneProps = RowPaneContentProps & { domId: string; sizing: PaneSizing | undefined };
 

@@ -17,13 +17,13 @@ import type { Action } from "./actions";
 import { removeNode, removeTab, removeTabset } from "./detach";
 import { dock } from "./docking";
 import { uniqueFloatName } from "./floats";
-import { jsonEqual } from "./json-equal";
 import type { MutableNodeAttrs } from "./node-attrs";
 import {
   mutableRowAttrsSchema,
   mutableTabAttrsSchema,
   mutableTabsetAttrsSchema,
 } from "./node-attrs";
+import { reuseEqual } from "./reuse-equal";
 
 const parseNodeAttrs = (node: AttributedNode, attrs: MutableNodeAttrs): MutableNodeAttrs => {
   switch (node.type) {
@@ -231,16 +231,15 @@ const applyAction = (draft: Dashfoo, action: Action): void => {
 };
 
 /**
- * Returns `model` itself when the action changed nothing, so `history.dispatch`
- * can tell a no-op from an edit by identity. The comparison runs after
- * `normalize`, because only `normalize` knows which edits it will undo.
+ * Returns `model` itself when the action changed nothing, and keeps every node
+ * it left alone, so history tells a no-op from an edit and a view its own node's
+ * edits by identity. Runs after `normalize`, which alone knows the edits it undoes.
  */
 const reducer = (model: Dashfoo, action: Action): Dashfoo => {
   const draft = structuredClone(model);
   applyAction(draft, action);
-  const next = normalize(draft);
 
-  return jsonEqual(next, model) ? model : next;
+  return reuseEqual(model, normalize(draft));
 };
 
 export { reducer };
