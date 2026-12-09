@@ -92,42 +92,49 @@ const RESIZE_HANDLES: ReadonlyArray<{ edges: ResizeEdges; key: string }> = [
   { edges: { x: -1, y: 1 }, key: "sw" },
 ];
 
-const resizeRect = (start: Geometry, edges: ResizeEdges, dx: number, dy: number): Geometry => {
-  let { height, left, top, width } = start;
+type Travel = { x: number; y: number };
 
-  if (edges.x === 1) {
-    width = Math.max(MIN_WIDTH, start.width + dx);
-  } else if (edges.x === -1) {
-    width = Math.max(MIN_WIDTH, start.width - dx);
-    left = Math.max(0, start.left + (start.width - width));
+type Span = { size: number; start: number };
+
+type SpanLimits = { bound: number; minimum: number };
+
+/** One axis of a resize: the dragged edge stops at the overlay's edge and the other one stays put. */
+const resizeSpan = (
+  span: Span,
+  edge: -1 | 0 | 1,
+  travel: number,
+  { bound, minimum }: SpanLimits,
+): Span => {
+  if (edge === 0) {
+    return span;
   }
 
-  if (edges.y === 1) {
-    height = Math.max(MIN_HEIGHT, start.height + dy);
-  } else if (edges.y === -1) {
-    height = Math.max(MIN_HEIGHT, start.height - dy);
-    top = Math.max(0, start.top + (start.height - height));
-  }
+  const end = span.start + span.size;
+  const room = edge === 1 ? bound - span.start : end;
+  const size = Math.max(minimum, Math.min(span.size + edge * travel, room));
 
-  return { height, left, top, width };
+  return { size, start: edge === 1 ? span.start : Math.max(0, end - size) };
 };
 
-/** The custom properties styles.css positions and sizes a float (or its chip) by. */
-const floatGeometryStyle = (geometry: Geometry) => ({
-  "--dashfoo-float-height": `${geometry.height}px`,
-  "--dashfoo-float-left": `${geometry.left}px`,
-  "--dashfoo-float-top": `${geometry.top}px`,
-  "--dashfoo-float-width": `${geometry.width}px`,
-});
+const resizeRect = (
+  start: Geometry,
+  edges: ResizeEdges,
+  travel: Travel,
+  bounds: Size,
+): Geometry => {
+  const x = resizeSpan({ size: start.width, start: start.left }, edges.x, travel.x, {
+    bound: bounds.width,
+    minimum: MIN_WIDTH,
+  });
 
-export {
-  clampToBounds,
-  floatGeometryStyle,
-  layoutScale,
-  measureFloatRect,
-  RESIZE_HANDLES,
-  resizeRect,
-  toLayoutRect,
+  const y = resizeSpan({ size: start.height, start: start.top }, edges.y, travel.y, {
+    bound: bounds.height,
+    minimum: MIN_HEIGHT,
+  });
+
+  return { height: y.size, left: x.start, top: y.start, width: x.size };
 };
+
+export { clampToBounds, layoutScale, measureFloatRect, RESIZE_HANDLES, resizeRect, toLayoutRect };
 
 export type { ResizeEdges, Scale, Size };
