@@ -6,6 +6,7 @@ import { resolveSnapGrid } from "@dashfoo/core/internal";
 import type { ReactNode } from "react";
 import { Fragment, memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { shallow } from "zustand/shallow";
 
 import { useTabsetDroppable } from "../drag/drag-hooks";
 import { resizePanelId } from "../lib/dom-ids";
@@ -47,54 +48,46 @@ type RowPaneContentProps = Pick<RowViewProps, "renderTabset"> & {
 };
 
 /**
- * A nested row, or a tabset told what its split allows it. Memoized on the
- * node, which an action that left it alone hands back unchanged, so an edit
- * renders only the panes on its way.
+ * A nested row, or a tabset told what its split allows it. Rendered again only
+ * for a node an action replaced or a slot whose values changed, so an edit
+ * renders the panes on its way and no others.
  */
-const RowPaneContent = memo(({ child, renderTabset, slot }: RowPaneContentProps): ReactNode =>
-  child.type === "row" ? (
-    // oxlint-disable-next-line no-use-before-define -- RowGroup and its panes recurse into each other
-    <RowGroup node={child} renderTabset={renderTabset} />
-  ) : (
-    <TabsetSlotContext.Provider value={slot}>
-      {tabsetView(child, renderTabset)}
-    </TabsetSlotContext.Provider>
-  ),
+const RowPaneContent = memo(
+  ({ child, renderTabset, slot }: RowPaneContentProps): ReactNode =>
+    child.type === "row" ? (
+      // oxlint-disable-next-line no-use-before-define -- RowGroup and its panes recurse into each other
+      <RowGroup node={child} renderTabset={renderTabset} />
+    ) : (
+      <TabsetSlotContext.Provider value={slot}>
+        {tabsetView(child, renderTabset)}
+      </TabsetSlotContext.Provider>
+    ),
+  (before, after) =>
+    before.child === after.child &&
+    before.renderTabset === after.renderTabset &&
+    shallow(before.slot, after.slot),
 );
 
 RowPaneContent.displayName = "RowPaneContent";
 
 type RowPaneProps = RowPaneContentProps & { domId: string; sizing: PaneSizing | undefined };
 
-const RowPane = ({
-  child,
-  domId,
-  renderTabset,
-  sizing,
-  slot: { alone, canCollapse, collapsed, collapsedToFit, orientation },
-}: RowPaneProps): ReactNode => {
-  const slot = useMemo(
-    () => ({ alone, canCollapse, collapsed, collapsedToFit, orientation }),
-    [alone, canCollapse, collapsed, collapsedToFit, orientation],
-  );
-
-  return (
-    <div
-      data-collapsed={collapsed ? "" : undefined}
-      data-dashfoo={PART.pane}
-      data-node-id={child.id}
-      id={domId}
-      style={{
-        "--dashfoo-pane-basis": sizing?.basis,
-        "--dashfoo-pane-grow": sizing?.grow,
-        "--dashfoo-pane-max": sizing?.max,
-        "--dashfoo-pane-min": sizing?.min,
-      }}
-    >
-      <RowPaneContent child={child} renderTabset={renderTabset} slot={slot} />
-    </div>
-  );
-};
+const RowPane = ({ child, domId, renderTabset, sizing, slot }: RowPaneProps): ReactNode => (
+  <div
+    data-collapsed={slot.collapsed ? "" : undefined}
+    data-dashfoo={PART.pane}
+    data-node-id={child.id}
+    id={domId}
+    style={{
+      "--dashfoo-pane-basis": sizing?.basis,
+      "--dashfoo-pane-grow": sizing?.grow,
+      "--dashfoo-pane-max": sizing?.max,
+      "--dashfoo-pane-min": sizing?.min,
+    }}
+  >
+    <RowPaneContent child={child} renderTabset={renderTabset} slot={slot} />
+  </div>
+);
 
 const isModelCollapsed = (child: LayoutChild): boolean =>
   child.type === "tabset" && child.collapsed === true;
