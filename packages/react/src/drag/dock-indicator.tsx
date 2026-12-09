@@ -10,9 +10,8 @@ import type { DragActor } from "./drag-context";
 type Shown = { floating: boolean; indicator: DropIndicator };
 
 /**
- * One element for the whole drag, so a CSS transition can slide it between
- * tabsets. Off any target it stays where it last was, marked `data-idle`, so
- * it can fade instead of vanishing.
+ * One element for the whole drag. Off any target it stays where it last was,
+ * marked `data-idle`, so it can fade instead of vanishing.
  */
 const DockIndicator = ({
   actorRef,

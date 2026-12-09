@@ -205,7 +205,7 @@ with the right role and ARIA wiring, ready for you to style.
 - **Collapse**: a `[data-dashfoo="tabset-collapse"]` toggle on `collapsible` tabsets. Dispatches `setTabsetCollapsed`; the tabset shrinks to its strip, `aria-expanded` reflects state and `aria-controls` names its tab panel. Dragging a splitter past the tabset's minimum collapses it too, and clicking one of its tabs expands it. A collapsed tabset carries `data-collapsed`, set to the split's orientation (`"row"` or `"column"`). When a split is too small for its minimums, collapsible tabsets are collapsed to fit (`data-collapsed-to-fit`) without touching the model, and expand again once there is room.
 - **Float**: a `[data-dashfoo="tabset-float"]` button in the tabset toolbar, shown when `floatable`. Floats the tabset into a movable, resizable overlay (`floatTabset`); the float's `[data-dashfoo="float-dock"]` control docks it back (`dockFloat`). See "Floating panels" below.
 - **Tabs**: roving-tabindex keyboard model (WAI-ARIA APG): Arrow keys move and select (flipped in a right-to-left layout, so ArrowLeft moves to the next tab), Home/End jump to the ends, focus follows selection.
-- **Drag-to-dock**: drag a tab, or a whole tabset by its grip or the empty space in its header, to restack it, split a tabset (when split-dock is on), or dock it at the layout's edge as a sidebar or bottom panel (`edgeDocking`). One `[data-dashfoo="dock-indicator"]` previews where it lands for the whole drag, gliding between targets and idling (`data-idle`, faded out) off them. Drops work in right-to-left layouts: a drop on the screen's left lands on the left.
+- **Drag-to-dock**: drag a tab, or a whole tabset by its grip or the empty space in its header, to restack it, split a tabset (when split-dock is on), or dock it at the layout's edge as a sidebar or bottom panel (`edgeDocking`). One `[data-dashfoo="dock-indicator"]` previews where it lands for the whole drag, in the same frame as the pointer, and idles (`data-idle`, faded out) off every target. Drops work in right-to-left layouts: a drop on the screen's left lands on the left.
 
 ### Per-node enable flags
 
@@ -635,16 +635,16 @@ theme the drag preview without touching layout. `styles.css` gives the
 indicator `z-index: auto` (beneath floats), `2` with `data-floating` when the
 target is inside a float, and `opacity: 0` with `data-idle`.
 
-| Variable                      | Used for                | Fallback                                                     |
-| ----------------------------- | ----------------------- | ------------------------------------------------------------ |
-| `--dashfoo-dock-fill`         | indicator fill          | `oklch(0.556 0 0 / 0.18)`                                    |
-| `--dashfoo-dock-border`       | indicator border color  | `oklch(0.708 0 0 / 0.75)`                                    |
-| `--dashfoo-dock-border-width` | indicator border width  | `1px`                                                        |
-| `--dashfoo-dock-radius`       | indicator corner radius | `6px`                                                        |
-| `--dashfoo-dock-line-radius`  | insertion-line radius   | `2px`                                                        |
-| `--dashfoo-dock-transition`   | indicator move and fade | `left 60ms, top 60ms, width 60ms, height 60ms, opacity 60ms` |
+| Variable                      | Used for                | Fallback                  |
+| ----------------------------- | ----------------------- | ------------------------- |
+| `--dashfoo-dock-fill`         | indicator fill          | `oklch(0.556 0 0 / 0.18)` |
+| `--dashfoo-dock-border`       | indicator border color  | `oklch(0.708 0 0 / 0.75)` |
+| `--dashfoo-dock-border-width` | indicator border width  | `1px`                     |
+| `--dashfoo-dock-radius`       | indicator corner radius | `6px`                     |
+| `--dashfoo-dock-line-radius`  | insertion-line radius   | `2px`                     |
+| `--dashfoo-dock-transition`   | indicator fade          | `opacity 60ms`            |
 
-Set `--dashfoo-dock-transition: none` to disable the indicator animation.
+Set `--dashfoo-dock-transition: none` to disable the fade. The indicator moves without a transition by default, so it is never behind the pointer.
 
 ```css
 :root {
