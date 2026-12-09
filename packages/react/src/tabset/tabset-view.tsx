@@ -71,10 +71,11 @@ const DefaultTabsetLayout = (): ReactNode => {
 
 type TabsetViewProps = { node: TabsetNode };
 
+/** One element for every render, so the root re-rendering does not render its parts: the store does, for what changed. */
+const defaultTabsetLayout = <DefaultTabsetLayout />;
+
 const TabsetView = ({ node }: TabsetViewProps): ReactNode => (
-  <TabsetRoot node={node}>
-    <DefaultTabsetLayout />
-  </TabsetRoot>
+  <TabsetRoot node={node}>{defaultTabsetLayout}</TabsetRoot>
 );
 
 export { TabsetView };

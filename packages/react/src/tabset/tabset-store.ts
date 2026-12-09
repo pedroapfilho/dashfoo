@@ -44,8 +44,8 @@ type TabsetState = {
 /** What the library reads and a host does not, kept apart so the published `TabsetState` does not grow with it. */
 type TabsetInternals = TabsetState & {
   can: TabsetCapabilities;
-  /** The tab a `closeTab` is waiting on, so a vetoed close cannot restore focus. */
-  pendingCloseTabId: string | null;
+  /** The last `closeTab` call, a new object each time, so the focus is restored once for each. */
+  closeRequest: { tabId: string } | null;
   registerRenameInput: () => () => void;
   registerTablist: (element: HTMLDivElement | null) => void;
   renameInputCount: number;
@@ -74,13 +74,13 @@ type TabsetSnapshot = Pick<
 const createTabsetStore = (initial: TabsetSnapshot): TabsetStore =>
   createStore<TabsetInternals>((set, get) => ({
     ...initial,
+    closeRequest: null,
     closeTab: (tabId) => {
-      set({ pendingCloseTabId: tabId });
+      set({ closeRequest: { tabId } });
       get().dispatch({ tabId, type: "deleteTab" });
     },
     editingTabId: null,
     overflowItems: [],
-    pendingCloseTabId: null,
     registerRenameInput: () => {
       set((state) => ({ renameInputCount: state.renameInputCount + 1 }));
 
