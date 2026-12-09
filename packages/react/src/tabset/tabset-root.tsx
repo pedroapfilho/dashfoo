@@ -4,6 +4,7 @@ import type { TabsetNode } from "@dashfoo/core";
 import { fallbackSelectedIndex } from "@dashfoo/core/internal";
 import type { ComponentProps, ReactNode } from "react";
 import { forwardRef, useEffect, useMemo, useRef } from "react";
+import { useStore } from "zustand";
 
 import { useDraggedNodeId, useTabsetDroppable } from "../drag/drag-hooks";
 import { tabsetCapabilities } from "../layout/capabilities";
@@ -90,11 +91,12 @@ const TabsetRoot = forwardRef<HTMLDivElement, TabsetRootProps>(
       [ref, userRef],
     );
 
-    // Every dispatch rebuilds `node.children`, so this also runs for changes
-    // unrelated to a close; the pending id is what keeps a vetoed one from firing.
-    useEffect(() => {
-      const { pendingCloseTabId } = store.getState();
+    const pendingCloseTabId = useStore(store, (state) => state.pendingCloseTabId);
 
+    // Decided in the render the close asked for: a tab still here then was
+    // vetoed, and a pending id left behind would take the focus when something
+    // else removes that tab later.
+    useEffect(() => {
       if (pendingCloseTabId === null) {
         return;
       }
@@ -112,7 +114,7 @@ const TabsetRoot = forwardRef<HTMLDivElement, TabsetRootProps>(
       } else {
         tabsetRef.current?.focus();
       }
-    }, [documentId, node.children, node.selected, node.id, store]);
+    }, [documentId, node.children, node.selected, node.id, pendingCloseTabId, store]);
 
     return (
       <TabsetStoreContext.Provider value={store}>
