@@ -38,8 +38,8 @@ try {
           const response = await fetch(url);
 
           return response.ok;
-        } catch {
-          return false;
+        } catch (error) {
+          return error;
         }
       },
       { timeout: 30_000 },

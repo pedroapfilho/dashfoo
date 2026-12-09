@@ -84,7 +84,7 @@ const splitLayoutOptions = ({
     resizePreview,
     restructurable,
     snap,
-  } satisfies Record<keyof LayoutOptions, unknown>,
+  } satisfies Record<keyof LayoutOptions, LayoutOptions[keyof LayoutOptions]>,
   props,
 });
 

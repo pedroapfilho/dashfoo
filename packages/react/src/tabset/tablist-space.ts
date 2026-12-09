@@ -64,11 +64,9 @@ const tablistNeed = (tablist: HTMLElement): number => {
 };
 
 /**
- * Layout pixels the tabs leave free in the strip: its content width minus what
- * every part needs at its natural size. Measured against the strip rather than
- * the tablist, because the tablist shrinks to its tabs and the space between
- * them and the toolbar belongs to the strip. Negative once the tabs overflow,
- * and still falling when the strip's other parts overflow it too.
+ * Layout pixels the tabs leave free in the strip. Measured against the strip,
+ * because the tablist shrinks to its tabs and the space between them and the
+ * toolbar belongs to the strip. Negative once the strip's parts overflow it.
  */
 const measureTablistSpace = (tablist: HTMLElement): number => {
   const strip = closestPart(tablist, PART.tabstrip);

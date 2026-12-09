@@ -40,7 +40,8 @@ playwright-report/
 .idea/
 
 # claude code local
-.claude/
+.claude/settings.local.json
+.claude/worktrees/
 
 # brainstorming companion (not source)
 .superpowers/
