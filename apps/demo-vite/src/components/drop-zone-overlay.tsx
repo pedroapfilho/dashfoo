@@ -1,7 +1,7 @@
 import type { DragSubject, DropIntent, MeasuredTabset, Point } from "@dashfoo/core";
 import { measureTabset, useDragSubject, useDropIntent } from "@dashfoo/react";
 import type { ReactNode, RefObject } from "react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import type { ZoneCell } from "../lib/drop-zone-map";
@@ -120,23 +120,25 @@ const usePointerFollower = (svg: RefObject<SVGSVGElement | null>): Under | null 
   const [under, setUnder] = useState<Under | null>(null);
   const pointer = useRef<Point | null>(null);
 
+  const place = useCallback((): void => {
+    if (svg.current && pointer.current) {
+      placeFollower(svg.current, pointer.current);
+    }
+  }, [svg]);
+
   useEffect(() => {
     let frame = 0;
+    let latest: Point = { x: 0, y: 0 };
 
     const handlePointerMove = (event: PointerEvent): void => {
-      pointer.current = { x: event.clientX, y: event.clientY };
+      latest = { x: event.clientX, y: event.clientY };
+      pointer.current = latest;
 
       if (frame === 0) {
         frame = requestAnimationFrame(() => {
           frame = 0;
-
-          if (pointer.current) {
-            setUnder(underPointer(pointer.current));
-
-            if (svg.current) {
-              placeFollower(svg.current, pointer.current);
-            }
-          }
+          setUnder(underPointer(latest));
+          place();
         });
       }
     };
@@ -150,13 +152,9 @@ const usePointerFollower = (svg: RefObject<SVGSVGElement | null>): Under | null 
         cancelAnimationFrame(frame);
       }
     };
-  }, [svg]);
+  }, [place]);
 
-  useLayoutEffect(() => {
-    if (svg.current && pointer.current) {
-      placeFollower(svg.current, pointer.current);
-    }
-  });
+  useLayoutEffect(place);
 
   return under;
 };
@@ -264,10 +262,7 @@ const DropZoneDrawing = ({
         />
       ))}
       {under === null ? null : (
-        <PointerFollower
-          chip={chipText(intent, intent === null && under !== "outside")}
-          polygon={activePolygon}
-        />
+        <PointerFollower chip={chipText(intent, under !== "outside")} polygon={activePolygon} />
       )}
     </svg>
   );
