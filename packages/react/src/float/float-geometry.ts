@@ -92,42 +92,29 @@ const RESIZE_HANDLES: ReadonlyArray<{ edges: ResizeEdges; key: string }> = [
   { edges: { x: -1, y: 1 }, key: "sw" },
 ];
 
-const resizeRect = (start: Geometry, edges: ResizeEdges, dx: number, dy: number): Geometry => {
+/** An edge stops at the overlay's own edge; an unstyled overlay has no box and bounds nothing. */
+const resizeRect = (start: Geometry, edges: ResizeEdges, travel: Scale, bounds: Size): Geometry => {
   let { height, left, top, width } = start;
 
   if (edges.x === 1) {
-    width = Math.max(MIN_WIDTH, start.width + dx);
+    const room = bounds.width > 0 ? bounds.width - start.left : Infinity;
+    width = Math.max(MIN_WIDTH, Math.min(start.width + travel.x, room));
   } else if (edges.x === -1) {
-    width = Math.max(MIN_WIDTH, start.width - dx);
+    width = Math.max(MIN_WIDTH, Math.min(start.width - travel.x, start.left + start.width));
     left = Math.max(0, start.left + (start.width - width));
   }
 
   if (edges.y === 1) {
-    height = Math.max(MIN_HEIGHT, start.height + dy);
+    const room = bounds.height > 0 ? bounds.height - start.top : Infinity;
+    height = Math.max(MIN_HEIGHT, Math.min(start.height + travel.y, room));
   } else if (edges.y === -1) {
-    height = Math.max(MIN_HEIGHT, start.height - dy);
+    height = Math.max(MIN_HEIGHT, Math.min(start.height - travel.y, start.top + start.height));
     top = Math.max(0, start.top + (start.height - height));
   }
 
   return { height, left, top, width };
 };
 
-/** The custom properties styles.css positions and sizes a float (or its chip) by. */
-const floatGeometryStyle = (geometry: Geometry) => ({
-  "--dashfoo-float-height": `${geometry.height}px`,
-  "--dashfoo-float-left": `${geometry.left}px`,
-  "--dashfoo-float-top": `${geometry.top}px`,
-  "--dashfoo-float-width": `${geometry.width}px`,
-});
-
-export {
-  clampToBounds,
-  floatGeometryStyle,
-  layoutScale,
-  measureFloatRect,
-  RESIZE_HANDLES,
-  resizeRect,
-  toLayoutRect,
-};
+export { clampToBounds, layoutScale, measureFloatRect, RESIZE_HANDLES, resizeRect, toLayoutRect };
 
 export type { ResizeEdges, Scale, Size };

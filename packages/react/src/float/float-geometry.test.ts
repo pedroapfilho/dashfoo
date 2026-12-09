@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 
-import { measureFloatRect } from "./float-geometry";
+import { measureFloatRect, resizeRect } from "./float-geometry";
 
 const box = (element: HTMLElement, rect: DOMRect, layout: Record<string, number> = {}): void => {
   vi.spyOn(element, "getBoundingClientRect").mockReturnValue(rect);
@@ -35,4 +35,22 @@ test("a new float opens over its tabset in the overlay's layout pixels under a 2
   box(tabset, new DOMRect(300, 250, 800, 400));
 
   expect(measureFloatRect(button)).toEqual({ height: 200, left: 116, top: 116, width: 400 });
+});
+
+test("a resized edge stops at the overlay's edge, and an overlay with no box bounds nothing", () => {
+  const start = { height: 200, left: 500, top: 300, width: 200 };
+  const bounds = { height: 600, width: 800 };
+
+  expect(resizeRect(start, { x: 1, y: 1 }, { x: 400, y: 400 }, bounds)).toEqual({
+    height: 300,
+    left: 500,
+    top: 300,
+    width: 300,
+  });
+  expect(resizeRect(start, { x: 1, y: 1 }, { x: 400, y: 400 }, { height: 0, width: 0 })).toEqual({
+    height: 600,
+    left: 500,
+    top: 300,
+    width: 600,
+  });
 });
