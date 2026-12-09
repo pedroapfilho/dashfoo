@@ -1,7 +1,7 @@
 import type { DragSubject, DropIntent, MeasuredTabset, Point } from "@dashfoo/core";
 import { measureTabset, useDragSubject, useDropIntent } from "@dashfoo/react";
 import type { ReactNode, RefObject } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import type { ZoneCell } from "../lib/drop-zone-map";
@@ -22,9 +22,28 @@ const measureTabsets = (container: HTMLElement): Array<MeasuredTabset> =>
     return id === undefined ? [] : [measureTabset(id, element)];
   });
 
-/** The library resolves drops against the topmost element, so these checks do too. */
-const isUnder = (pointer: Point, selector: string): boolean =>
-  (document.elementFromPoint(pointer.x, pointer.y)?.closest(selector) ?? null) !== null;
+type Under = "outside" | "strip" | "tabset";
+
+/** The library resolves drops against the topmost element, so this does too. */
+const underPointer = ({ x, y }: Point): Under => {
+  const element = document.elementFromPoint(x, y);
+
+  if (element?.closest('[data-dashfoo="tabstrip"]')) {
+    return "strip";
+  }
+
+  return element?.closest('[data-dashfoo="tabset"]') ? "tabset" : "outside";
+};
+
+/** Written straight to the DOM: the follower moves every frame and nothing else in the drawing does. */
+const placeFollower = (svg: SVGSVGElement, { x, y }: Point): void => {
+  for (const line of svg.querySelectorAll('[data-follower="lines"] line')) {
+    line.setAttribute("x1", String(x));
+    line.setAttribute("y1", String(y));
+  }
+
+  svg.querySelector('[data-follower="pointer"]')?.setAttribute("transform", `translate(${x} ${y})`);
+};
 
 const centroid = (points: ReadonlyArray<Point>): Point => ({
   x: points.reduce((sum, p) => sum + p.x, 0) / points.length,
@@ -92,24 +111,32 @@ const ZonePolygon = ({
 
 type Measured = { list: Array<MeasuredTabset>; subject: DragSubject };
 
-const useDragPointer = (dragging: boolean): Point | null => {
-  const [pointer, setPointer] = useState<Point | null>(null);
+/**
+ * What the pointer is over, re-rendering only when that changes. The follower
+ * is placed from the same frame callback and again after every render, since a
+ * render replaces the lines it draws.
+ */
+const usePointerFollower = (svg: RefObject<SVGSVGElement | null>): Under | null => {
+  const [under, setUnder] = useState<Under | null>(null);
+  const pointer = useRef<Point | null>(null);
 
   useEffect(() => {
-    if (!dragging) {
-      return undefined;
-    }
-
     let frame = 0;
-    let latest: Point | null = null;
 
     const handlePointerMove = (event: PointerEvent): void => {
-      latest = { x: event.clientX, y: event.clientY };
+      pointer.current = { x: event.clientX, y: event.clientY };
 
       if (frame === 0) {
         frame = requestAnimationFrame(() => {
           frame = 0;
-          setPointer(latest);
+
+          if (pointer.current) {
+            setUnder(underPointer(pointer.current));
+
+            if (svg.current) {
+              placeFollower(svg.current, pointer.current);
+            }
+          }
         });
       }
     };
@@ -123,9 +150,15 @@ const useDragPointer = (dragging: boolean): Point | null => {
         cancelAnimationFrame(frame);
       }
     };
-  }, [dragging]);
+  }, [svg]);
 
-  return pointer;
+  useLayoutEffect(() => {
+    if (svg.current && pointer.current) {
+      placeFollower(svg.current, pointer.current);
+    }
+  });
+
+  return under;
 };
 
 const useMeasuredTabsets = (
@@ -161,32 +194,66 @@ const useMeasuredTabsets = (
   return measured?.subject === subject ? measured.list : null;
 };
 
+const LINE_COLOR = "hsl(210 80% 55% / 0.6)";
+
+/** Rendered without the pointer's position: `placeFollower` owns it. */
+const PointerFollower = ({
+  chip,
+  polygon,
+}: {
+  chip: string | null;
+  polygon: Array<Point> | null;
+}): ReactNode => (
+  <>
+    {polygon ? (
+      <g data-follower="lines">
+        {polygon.map((vertex, index) => (
+          <line key={index} stroke={LINE_COLOR} strokeDasharray="4 4" x2={vertex.x} y2={vertex.y} />
+        ))}
+        {polygon.map((vertex, index) => (
+          <circle cx={vertex.x} cy={vertex.y} fill="var(--color-drop-zone)" key={index} r={2.5} />
+        ))}
+      </g>
+    ) : null}
+    <g data-follower="pointer">
+      {polygon ? <circle fill="var(--color-drop-zone)" r={3.5} /> : null}
+      {chip === null ? null : (
+        <text
+          className="fill-illustration-ink dark:fill-illustration-inverse"
+          fontSize={11}
+          paintOrder="stroke"
+          x={16}
+          y={-12}
+        >
+          {chip}
+        </text>
+      )}
+    </g>
+  </>
+);
+
 const DropZoneDrawing = ({
   cells,
   hues,
   intent,
-  pointer,
 }: {
   cells: Array<ZoneCell>;
   hues: Map<string, number>;
   intent: DropIntent | null;
-  pointer: Point | null;
 }): ReactNode => {
-  const overStrip = pointer !== null && isUnder(pointer, '[data-dashfoo="tabstrip"]');
-  const activeKey = intent === null ? null : intentKey(intent, overStrip);
+  const svg = useRef<SVGSVGElement>(null);
+  const under = usePointerFollower(svg);
+  const activeKey = intent === null ? null : intentKey(intent, under === "strip");
 
   const activePolygon =
     activeKey === null ? null : (cells.find((cell) => cellKey(cell) === activeKey)?.points ?? null);
-
-  const noop = intent === null && pointer !== null && isUnder(pointer, '[data-dashfoo="tabset"]');
-  const chip = chipText(intent, noop);
-  const lineColor = "hsl(210 80% 55% / 0.6)";
 
   return (
     <svg
       aria-hidden
       className="pointer-events-none fixed inset-0 z-9998 size-full"
       data-testid="drop-zone-overlay"
+      ref={svg}
     >
       {cells.map((cell) => (
         <ZonePolygon
@@ -196,36 +263,12 @@ const DropZoneDrawing = ({
           key={cellKey(cell)}
         />
       ))}
-      {pointer && activePolygon ? (
-        <g>
-          {activePolygon.map((vertex, index) => (
-            <line
-              key={index}
-              stroke={lineColor}
-              strokeDasharray="4 4"
-              x1={pointer.x}
-              x2={vertex.x}
-              y1={pointer.y}
-              y2={vertex.y}
-            />
-          ))}
-          {activePolygon.map((vertex, index) => (
-            <circle cx={vertex.x} cy={vertex.y} fill="var(--color-drop-zone)" key={index} r={2.5} />
-          ))}
-          <circle cx={pointer.x} cy={pointer.y} fill="var(--color-drop-zone)" r={3.5} />
-        </g>
-      ) : null}
-      {pointer && chip !== null && chip !== "" ? (
-        <text
-          className="fill-illustration-ink dark:fill-illustration-inverse"
-          fontSize={11}
-          paintOrder="stroke"
-          x={pointer.x + 16}
-          y={pointer.y - 12}
-        >
-          {chip}
-        </text>
-      ) : null}
+      {under === null ? null : (
+        <PointerFollower
+          chip={chipText(intent, intent === null && under !== "outside")}
+          polygon={activePolygon}
+        />
+      )}
     </svg>
   );
 };
@@ -240,7 +283,6 @@ const DropZoneOverlay = ({
   const subject = useDragSubject();
   const intent = useDropIntent();
   const dragging = enabled && subject !== null;
-  const pointer = useDragPointer(dragging);
   const tabsets = useMeasuredTabsets(containerRef, enabled ? subject : null);
 
   const cells = useMemo(
@@ -257,10 +299,7 @@ const DropZoneOverlay = ({
     return null;
   }
 
-  return createPortal(
-    <DropZoneDrawing cells={cells} hues={hues} intent={intent} pointer={pointer} />,
-    document.body,
-  );
+  return createPortal(<DropZoneDrawing cells={cells} hues={hues} intent={intent} />, document.body);
 };
 
 export { DropZoneOverlay };
