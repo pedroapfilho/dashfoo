@@ -17,7 +17,7 @@
     sans-serif;
   justify-content: center;
   margin: 0;
-  min-height: 100vh;
+  min-height: 100svh;
   padding: 1.5rem;
 }
 
@@ -31,6 +31,14 @@
   font-weight: 500;
   min-height: 2.75rem;
   padding: 0.625rem 1.25rem;
+  touch-action: manipulation;
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.button:active {
+  transform: scale(0.97);
 }
 
 .digest {

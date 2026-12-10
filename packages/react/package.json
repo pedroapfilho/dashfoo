@@ -1,6 +1,6 @@
 {
   "name": "@dashfoo/react",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "description": "Headless React layer for dashfoo: DashfooLayout, hooks, slots, the resize engine and the dnd-kit adapter.",
   "license": "MIT",
   "author": "Pedro Filho <pedro@filho.me>",
