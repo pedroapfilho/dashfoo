@@ -17,7 +17,7 @@ const WORST_NAMES = [
   "Aleksandra Wiśniewska-Kowalczyk’s quarterly revenue dashboard",
   "J",
   "Benachrichtigungseinstellungen",
-  "Q3 Board Deck — FINAL (revised) v12 [approved by legal].pdf",
+  "Q3 Board Deck: FINAL (revised) v12 [approved by legal].pdf",
   "نور الهدى عبد الرحمن",
   "👩🏽‍💻 Priya",
   "王秀英",
