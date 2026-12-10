@@ -50,7 +50,7 @@ const openPopup = ({ model, point, size }: TearOffRequest): Popup | null => {
   view.document.title = "dashfoo window";
   adoptStyles(view.document);
   const container = view.document.createElement("div");
-  container.className = "h-screen bg-surface-muted p-2 dark:bg-surface-inverse";
+  container.className = "bg-surface-window h-screen p-2";
   view.document.body.style.margin = "0";
   view.document.body.append(container);
 
@@ -174,10 +174,10 @@ const WindowsPage = (): ReactNode => {
     <DemoStage
       actions={
         <>
-          <label className="text-foreground-muted dark:text-foreground-disabled inline-flex items-center gap-1.5 text-xs">
+          <label className="text-foreground-muted inline-flex items-center gap-1.5 text-xs">
             Drag
             <select
-              className="border-border-default text-foreground-secondary dark:border-border-inverse-subtle dark:bg-surface-inverse dark:text-foreground-pale rounded-md border bg-white px-2 py-1.5 text-base sm:text-xs"
+              className="border-border-default text-foreground-secondary bg-surface-raised rounded-md border px-2 py-1.5 text-base sm:text-xs"
               onChange={handleDragModeChange}
               value={dragMode}
             >

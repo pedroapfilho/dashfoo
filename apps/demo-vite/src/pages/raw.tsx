@@ -23,7 +23,8 @@ const RawTabLabel = (): ReactNode => {
     <span className="inline-flex items-center gap-1.5">
       <span
         aria-hidden="true"
-        className={`size-1.5 rounded-full ${selected ? "bg-success-indicator" : "bg-surface-disabled dark:bg-surface-dim"}`}
+        className="bg-surface-disabled data-selected:bg-success-indicator size-1.5 rounded-full"
+        data-selected={selected || undefined}
       />
       {tab.name}
     </span>
@@ -34,7 +35,7 @@ const TabCountBadge = (): ReactNode => {
   const count = useTabset((state) => state.node.children.length);
 
   return (
-    <span className="text-foreground-subtle dark:text-foreground-muted px-1.5 text-xs tabular-nums">
+    <span className="text-foreground-dim px-1.5 text-xs tabular-nums">
       {count}&nbsp;{count === 1 ? "tab" : "tabs"}
     </span>
   );

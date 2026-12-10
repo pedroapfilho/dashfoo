@@ -78,7 +78,7 @@ const ThemeToggle = (): ReactNode => {
   return (
     <button
       aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
-      className="text-foreground-muted hover:bg-surface-muted hover:text-foreground-primary dark:text-foreground-disabled dark:hover:bg-surface-raised-inverse dark:hover:text-foreground-inverse shrink-0 rounded-md p-2 transition-colors"
+      className="text-foreground-muted hover:bg-surface-muted hover:text-foreground-primary shrink-0 rounded-md p-2 transition-colors"
       onClick={handleToggle}
       type="button"
     >
@@ -90,7 +90,7 @@ const ThemeToggle = (): ReactNode => {
 const FixtureToggle = (): ReactNode => (
   <nav
     aria-label="Fixture data"
-    className="bg-surface-hover text-foreground-primary fixed bottom-2 left-1/2 z-50 flex max-w-full -translate-x-1/2 gap-0.5 overflow-x-auto rounded-full p-0.5 font-sans text-xs whitespace-nowrap shadow-md"
+    className="bg-fixture-surface text-fixture-foreground fixed bottom-2 left-1/2 z-50 flex max-w-full -translate-x-1/2 gap-0.5 overflow-x-auto rounded-full p-0.5 font-sans text-xs whitespace-nowrap shadow-md"
   >
     {FIXTURES.map((fixture) => (
       <a
@@ -109,8 +109,8 @@ const RootLayout = (): ReactNode => {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <div className="bg-surface-subtle text-foreground-primary dark:bg-surface-deep dark:text-foreground-inverse safe-area-inset relative flex h-dvh w-full flex-col overflow-hidden">
-      <header className="border-border-default dark:border-border-inverse-faint dark:bg-surface-inverse flex shrink-0 items-center gap-3 border-b bg-white px-3 py-1.5 sm:px-4">
+    <div className="bg-surface-subtle text-foreground-primary safe-area-inset relative flex h-dvh w-full flex-col overflow-hidden">
+      <header className="border-border-faint bg-surface-raised flex shrink-0 items-center gap-3 border-b px-3 py-1.5 sm:px-4">
         <Link aria-label="Homepage" className="shrink-0 pr-1" to="/">
           <img
             alt="dashfoo"
@@ -134,7 +134,7 @@ const RootLayout = (): ReactNode => {
           {NAV.map((item) => (
             <Link
               activeOptions={{ exact: item.exact }}
-              className="text-foreground-muted hover:bg-surface-muted hover:text-foreground-primary dark:text-foreground-disabled dark:hover:bg-surface-raised-inverse dark:hover:text-foreground-inverse [&.active]:bg-surface-muted [&.active]:text-foreground-deep dark:[&.active]:bg-surface-raised-inverse dark:[&.active]:text-foreground-bright flex shrink-0 items-center gap-2 rounded-md p-2.5 text-xs transition-colors sm:py-2"
+              className="text-foreground-muted hover:bg-surface-muted hover:text-foreground-primary [&.active]:bg-surface-muted [&.active]:text-foreground-strong flex shrink-0 items-center gap-2 rounded-md p-2.5 text-xs transition-colors sm:py-2"
               key={item.to}
               to={item.to}
             >
@@ -147,7 +147,7 @@ const RootLayout = (): ReactNode => {
           {EXTERNAL.map((item) => (
             <a
               aria-label={item.label}
-              className="text-foreground-muted hover:bg-surface-muted hover:text-foreground-primary dark:text-foreground-disabled dark:hover:bg-surface-raised-inverse dark:hover:text-foreground-inverse flex shrink-0 items-center gap-2 rounded-md p-2.5 text-xs transition-colors sm:py-2"
+              className="text-foreground-muted hover:bg-surface-muted hover:text-foreground-primary flex shrink-0 items-center gap-2 rounded-md p-2.5 text-xs transition-colors sm:py-2"
               href={item.href}
               key={item.href}
               rel="noopener noreferrer"
@@ -175,12 +175,12 @@ const RootLayout = (): ReactNode => {
       {menuOpen ? (
         <nav
           aria-label="Demo pages"
-          className="border-border-default dark:border-border-inverse-subtle bg-surface-subtle dark:bg-surface-deep absolute inset-x-0 top-14 z-20 flex flex-wrap gap-2 border-b p-3 lg:hidden"
+          className="border-border-default bg-surface-subtle absolute inset-x-0 top-14 z-20 flex flex-wrap gap-2 border-b p-3 lg:hidden"
           id="demo-mobile-nav"
         >
           {NAV.map((item) => (
             <Link
-              className="hover:bg-surface-hover dark:hover:bg-surface-raised-inverse min-h-11 rounded-md p-3 text-sm"
+              className="hover:bg-surface-hover min-h-11 rounded-md p-3 text-sm"
               key={item.to}
               onClick={() => {
                 setMenuOpen(false);

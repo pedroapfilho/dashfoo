@@ -216,13 +216,7 @@ const PointerFollower = ({
     <g data-follower="pointer">
       {polygon ? <circle fill="var(--color-drop-zone)" r={3.5} /> : null}
       {chip === null ? null : (
-        <text
-          className="fill-illustration-ink dark:fill-illustration-inverse"
-          fontSize={11}
-          paintOrder="stroke"
-          x={16}
-          y={-12}
-        >
+        <text className="fill-illustration-ink" fontSize={11} paintOrder="stroke" x={16} y={-12}>
           {chip}
         </text>
       )}

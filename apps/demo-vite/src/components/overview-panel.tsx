@@ -11,14 +11,14 @@ const Notes = (): ReactNode => {
       Notes: switch tabs and come back; your text stays here.
       <textarea
         aria-label="Workspace notes"
-        className="border-border-strong dark:border-border-inverse min-h-24 flex-1 resize-y rounded-md border bg-transparent p-3 text-base sm:text-sm"
+        className="border-border-strong min-h-24 flex-1 resize-y rounded-md border bg-transparent p-3 text-base sm:text-sm"
         onChange={(event) => {
           setNotes(event.target.value);
         }}
         placeholder="Try typing something…"
         value={notes}
       />
-      <span className="text-foreground-subtle dark:text-foreground-pale text-xs">
+      <span className="text-foreground-subtle text-xs">
         Inactive tabs stay in a hidden React Activity, so local state survives tab switches. Widget
         content is not saved in the layout.
       </span>
@@ -34,9 +34,7 @@ const JOBS = [
 
 const Services = (): ReactNode => (
   <table className="w-full text-left text-sm">
-    <caption className="text-foreground-subtle dark:text-foreground-pale mb-3 text-left text-xs">
-      Sample service data
-    </caption>
+    <caption className="text-foreground-subtle mb-3 text-left text-xs">Sample service data</caption>
     <thead>
       <tr>
         <th className="pb-3">Service</th>
@@ -46,10 +44,7 @@ const Services = (): ReactNode => (
     </thead>
     <tbody>
       {JOBS.map((job) => (
-        <tr
-          className="border-border-default dark:border-border-inverse-subtle border-t"
-          key={job.name}
-        >
+        <tr className="border-border-default border-t" key={job.name}>
           <td className="py-3">{job.name}</td>
           <td>{job.status}</td>
           <td className="tabular-nums">{job.latency}</td>
@@ -70,9 +65,7 @@ const renderOverviewBody = (node: TabNode): ReactNode => {
 
   return (
     <div className="space-y-3 text-sm">
-      <p className="text-foreground-subtle dark:text-foreground-pale text-xs">
-        Sample workspace · {node.name}
-      </p>
+      <p className="text-foreground-subtle text-xs">Sample workspace · {node.name}</p>
       <p>Deploy preview ready for review.</p>
       <p>Search index refreshed with 128 documents.</p>
       <p>Open Detail to try a stateful notes panel.</p>

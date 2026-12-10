@@ -114,7 +114,7 @@ const ImperativeControlPage = (): ReactNode => {
             responsive={COMPACT}
           />
         </div>
-        <pre className="border-border-default text-foreground-muted dark:border-border-inverse-faint dark:bg-surface-inverse dark:text-foreground-disabled hidden w-80 shrink-0 overflow-auto rounded-lg border bg-white p-3 text-xs leading-relaxed xl:block">
+        <pre className="border-border-faint text-foreground-muted bg-surface-raised hidden w-80 shrink-0 overflow-auto rounded-lg border p-3 text-xs leading-relaxed xl:block">
           {JSON.stringify(view.model, null, 2)}
         </pre>
       </div>

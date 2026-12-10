@@ -4,8 +4,7 @@ import { usePathname } from "fumadocs-core/framework";
 import { Check, ChevronDown, Copy, ExternalLinkIcon, TextIcon } from "lucide-react";
 import { type ComponentProps, useEffect, useMemo, useRef, useState, useTransition } from "react";
 
-import { cn } from "../../lib/cn";
-import { Button, buttonVariants } from "../ui/button";
+import { Button } from "../ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 
 import { AnthropicIcon, CursorIcon, GitHubIcon, OpenAiIcon, SciraIcon } from "./provider-icons";
@@ -95,25 +94,16 @@ const MarkdownCopyButton = ({
   };
 
   return (
-    <button
-      disabled={isPending}
-      onClick={handleClick}
-      type="button"
-      {...props}
-      className={cn(
-        buttonVariants({
-          className: "gap-2 [&_svg]:size-3.5 [&_svg]:text-docs-muted-foreground",
-          size: "sm",
-          variant: "secondary",
-        }),
-        props.className,
+    <Button disabled={isPending} onClick={handleClick} size="sm" variant="secondary" {...props}>
+      {status === "copied" ? (
+        <Check className="text-docs-muted-foreground" />
+      ) : (
+        <Copy className="text-docs-muted-foreground" />
       )}
-    >
-      {status === "copied" ? <Check /> : <Copy />}
       <span aria-live="polite">
         {status === "failed" ? "Copy failed. Try again" : (props.children ?? "Copy Markdown")}
       </span>
-    </button>
+    </Button>
   );
 };
 
