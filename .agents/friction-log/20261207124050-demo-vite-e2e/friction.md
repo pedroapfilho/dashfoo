@@ -1,6 +1,7 @@
 ---
 title: 'demo-vite e2e and bench files are in no tsconfig, so type-aware lint has no ES2023 lib or node types there'
 severity: 'minor'
+issue: 'pedroapfilho/dashfoo#258'
 ---
 
 ### Expected Behavior
