@@ -1,5 +1,13 @@
 # @dashfoo/react
 
+## 0.13.1
+
+### Patch Changes
+
+- a481b17: Keep dragged tabs in the source layout when their IDs conflict with any node or float in the destination. Fix cross-window drops that fail after the pointer returns to a previously hovered tabset.
+- Updated dependencies [a481b17]
+  - @dashfoo/core@4.1.1
+
 ## 0.13.0
 
 ### Minor Changes
