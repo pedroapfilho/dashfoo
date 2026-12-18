@@ -1,6 +1,6 @@
 import type { Dashfoo, DragSubject, TabNode, TabsetNode } from "@dashfoo/core";
 import { findTab, findTabset } from "@dashfoo/core";
-import { warn } from "@dashfoo/core/internal";
+import { isIdInUse, warn } from "@dashfoo/core/internal";
 
 import type { LayoutStore } from "../layout/layout-store";
 
@@ -98,9 +98,7 @@ const canExchange = (
 
 /** Tab ids travel with the node, so they must be new to the receiving layout. */
 const collides = (model: Dashfoo, node: TransferNode): boolean =>
-  (node.type === "tab" ? [node] : node.children).some(
-    (tab) => findTab(model, tab.id) !== undefined,
-  );
+  (node.type === "tab" ? [node] : node.children).some((tab) => isIdInUse(model, tab.id));
 
 const offers = new Map<string, () => void>();
 

@@ -42,7 +42,11 @@ const parseJson = <T>(schema: z.ZodType<T>, text: string): T | undefined => {
   }
 };
 
-const writeTransfer = (transfer: DataTransfer, marker: Marker, node: TransferNode): void => {
+const writeTransfer = (
+  transfer: Pick<DataTransfer, "effectAllowed" | "setData">,
+  marker: Marker,
+  node: TransferNode,
+): void => {
   transfer.setData(NODE_TYPE, JSON.stringify({ node }));
   transfer.setData(`${MARKER_PREFIX}${toHex(JSON.stringify(marker))}`, "");
   transfer.effectAllowed = "move";
@@ -67,6 +71,6 @@ const readNode = (transfer: DataTransfer | null): TransferNode | undefined =>
 const readAccepted = (event: MessageEvent): string | undefined =>
   acceptSchema.safeParse(event.data).data?.accepted;
 
-export { MARKER_PREFIX, NODE_TYPE, readAccepted, readMarker, readNode, writeTransfer };
+export { readAccepted, readMarker, readNode, writeTransfer };
 
 export type { Marker };

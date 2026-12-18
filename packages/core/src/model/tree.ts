@@ -137,6 +137,9 @@ const findAttributedNode = (model: Dashfoo, id: string): AttributedNode | undefi
   return undefined;
 };
 
+const isIdInUse = (model: Dashfoo, id: string): boolean =>
+  findAttributedNode(model, id) !== undefined || findFloat(model, id) !== undefined;
+
 type TabsetSlot = { index: number; parent: RowNode; tabset: TabsetNode };
 
 const findTabsetParent = (model: Dashfoo, tabsetId: string): TabsetSlot | undefined => {
@@ -192,6 +195,7 @@ export {
   findTabset,
   findTabsetParent,
   getFirstTabset,
+  isIdInUse,
 };
 
 export type { AttributedNode, TabLocation, TabsetSlot };

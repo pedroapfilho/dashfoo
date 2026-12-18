@@ -9,10 +9,10 @@ import { DEFAULT_FLOAT_GEOMETRY, DEFAULT_FLOAT_NAME } from "../model/schema";
 import type { TabsetSlot } from "../model/tree";
 import {
   collectTabsetsInRow,
-  findAttributedNode,
   findFloat,
   findTab,
   findTabsetParent,
+  isIdInUse,
 } from "../model/tree";
 
 import type { Action } from "./actions";
@@ -170,9 +170,6 @@ const floatOut = (
   return placed;
 };
 
-const isIdInUse = (draft: Dashfoo, id: string): boolean =>
-  findAttributedNode(draft, id) !== undefined || findFloat(draft, id) !== undefined;
-
 const canCreateFloat = (draft: Dashfoo, floatId: string | undefined): boolean => {
   if (floatId === undefined || !isIdInUse(draft, floatId)) {
     return true;
@@ -315,10 +312,6 @@ const dockFloat = (
   return placeBeside(target, placed, location ?? "split-right");
 };
 
-/**
- * Tab ids travel with the node, so one already in this layout rejects the whole
- * drop. A tabset id only names its slot, so a taken one is replaced.
- */
 const transferIn = (
   draft: Dashfoo,
   { index, location, node, targetId }: Extract<DockingAction, { type: "transferIn" }>,
