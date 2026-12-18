@@ -6,6 +6,8 @@ export { warn, warnOnce } from "./lib/warn";
 
 export { canCollapseTabset } from "./model/collapse";
 
+export { isIdInUse } from "./model/tree";
+
 export { decideSnap, resolveSnapGrid, settleSnap, snapEnabled } from "./snap/snap";
 
 export type { SnapDecision, SnapGrid } from "./snap/snap";

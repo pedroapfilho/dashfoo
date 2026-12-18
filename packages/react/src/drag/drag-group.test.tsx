@@ -1,5 +1,14 @@
 import type { Action, Dashfoo, TabNode } from "@dashfoo/core";
-import { collectTabsets, findTab, model, row, tab, tabset } from "@dashfoo/core";
+import {
+  collectTabsets,
+  DEFAULT_FLOAT_GEOMETRY,
+  findTab,
+  floatNode,
+  model,
+  row,
+  tab,
+  tabset,
+} from "@dashfoo/core";
 import { act, render } from "@testing-library/react";
 import { useContext } from "react";
 import { afterEach, assert, describe, expect, test, vi } from "vitest";
@@ -11,22 +20,20 @@ import type { LayoutStore } from "../layout/layout-store";
 import { LayoutStoreContext } from "../layout/layout-store";
 import { useDashfooStore } from "../store/store";
 
+import { fakeTransfer, fire, remoteTransfer } from "./drag-fixtures";
 import { createLayer } from "./drag-layer";
 import { DashfooDragProvider } from "./drag-root";
-import { MARKER_PREFIX, NODE_TYPE } from "./native-wire";
 import type { TearOffHandler } from "./tear-off";
 
 const factory = (node: TabNode) => <div>{node.name}</div>;
 
-const layoutWith = (tabsetId: string, tabIds: Array<string>): Dashfoo =>
-  model(
-    row([
-      tabset(
-        tabIds.map((id) => tab("c", id, { id })),
-        { id: tabsetId },
-      ),
-    ]),
+const strip = (id: string, ...tabs: Array<string>) =>
+  tabset(
+    tabs.map((tabId) => tab("c", tabId, { id: tabId })),
+    { id },
   );
+
+const layoutWith = (id: string, tabs: Array<string>): Dashfoo => model(row([strip(id, ...tabs)]));
 
 type Mounted = { changes: Array<Action | undefined>; latest: () => Dashfoo };
 
@@ -55,36 +62,6 @@ const mount = (
   );
 
   return { changes, container, latest: () => current };
-};
-
-/** jsdom has no DataTransfer; this keeps the parts the native drag path reads. */
-const fakeTransfer = (): DataTransfer => {
-  const data = new Map<string, string>();
-
-  return {
-    dropEffect: "none",
-    effectAllowed: "all",
-    getData: (type: string) => data.get(type) ?? "",
-    setData: (type: string, value: string) => {
-      data.set(type, value);
-    },
-    get types() {
-      return [...data.keys()];
-    },
-  } as unknown as DataTransfer;
-};
-
-const fire = (
-  target: Element,
-  type: string,
-  transfer: DataTransfer,
-  init: { screenX?: number; screenY?: number } = {},
-): Event => {
-  const event = new MouseEvent(type, { bubbles: true, cancelable: true, ...init });
-  Object.defineProperty(event, "dataTransfer", { value: transfer });
-  target.dispatchEvent(event);
-
-  return event;
 };
 
 const draggableTab = (container: HTMLElement, tabId: string): HTMLElement => {
@@ -165,64 +142,65 @@ describe("drag groups", () => {
     );
   });
 
-  test("a tab id already in the target layout is refused", async () => {
-    const left = mount("left", layoutWith("a", ["shared"]), { dragGroup: "desk" });
-    const right = mount("right", layoutWith("b", ["shared", "b1"]), { dragGroup: "desk" });
-    await act(async () => {});
+  test.each(["root", "b", "b1", "float", "nested"])(
+    "keeps the source tab when the target uses its id %s",
+    async (id) => {
+      const left = mount("left", layoutWith("a", [id]), CENTER_DROP);
+      const nested = row([strip("inner", "other")], { id: "nested" });
 
-    const transfer = fakeTransfer();
-    fire(draggableTab(left.container, "shared"), "dragstart", transfer);
-
-    expect(fire(tabsetElement(right.container, "b"), "dragover", transfer).defaultPrevented).toBe(
-      false,
-    );
-  });
-
-  test("a drop from another copy of the app lands and confirms over the channel", async () => {
-    const right = mount("right", layoutWith("b", ["b1"]), CENTER_DROP);
-    await act(async () => {});
-
-    const marker = {
-      appId: "other-app",
-      documentId: ":r0:",
-      dragId: "drag-1",
-      group: "desk",
-      id: "far",
-      kind: "tab",
-      origin: location.origin,
-      scope: "origin",
-    };
-
-    const transfer = fakeTransfer();
-
-    const hex = [...new TextEncoder().encode(JSON.stringify(marker))]
-      .map((byte) => byte.toString(16).padStart(2, "0"))
-      .join("");
-
-    transfer.setData(`${MARKER_PREFIX}${hex}`, "");
-    transfer.setData(
-      NODE_TYPE,
-      JSON.stringify({ ...marker, node: tab("c", "Far", { id: "far" }) }),
-    );
-
-    const listener = new BroadcastChannel("dashfoo-drag");
-
-    const accepted = new Promise((resolve) => {
-      listener.addEventListener("message", (event) => {
-        resolve(event.data);
+      const initial = model(row([strip("b", "b1")], { id: "root" }), {
+        floats: [floatNode(nested, DEFAULT_FLOAT_GEOMETRY, { id: "float" })],
       });
-    });
 
-    const target = tabsetElement(right.container, "b");
-    fire(target, "dragover", transfer);
-    act(() => {
-      fire(target, "drop", transfer);
-    });
+      const right = mount("right", initial, CENTER_DROP);
+      await act(async () => {});
 
-    expect(findTab(right.latest(), "far")?.container.id).toBe("b");
-    await expect(accepted).resolves.toEqual({ accepted: "drag-1" });
-    listener.close();
-  });
+      const transfer = fakeTransfer();
+      fire(draggableTab(left.container, id), "dragstart", transfer);
+      const target = tabsetElement(right.container, "b");
+      const over = fire(target, "dragover", transfer);
+      act(() => {
+        fire(target, "drop", transfer);
+      });
+
+      expect(left.changes).toEqual([]);
+      expect(right.changes).toEqual([]);
+      expect(over.defaultPrevented).toBe(false);
+    },
+  );
+
+  test.each([{ path: ["b"] }, { path: ["b", "c", "b"] }])(
+    "a cross-window drop lands and confirms after hovering $path",
+    async ({ path }) => {
+      const initial = model(row([strip("b", "b1"), strip("c", "c1")]));
+      const right = mount("right", initial, CENTER_DROP);
+      await act(async () => {});
+
+      const transfer = remoteTransfer();
+      const listener = new BroadcastChannel("dashfoo-drag");
+
+      const accepted = new Promise((resolve) => {
+        listener.addEventListener("message", (event) => {
+          resolve(event.data);
+        });
+      });
+
+      try {
+        for (const id of path) {
+          fire(tabsetElement(right.container, id), "dragover", transfer);
+        }
+
+        act(() => {
+          fire(tabsetElement(right.container, "b"), "drop", transfer);
+        });
+
+        expect(findTab(right.latest(), "far")?.container.id).toBe("b");
+        await expect(accepted).resolves.toEqual({ accepted: "drag-1" });
+      } finally {
+        listener.close();
+      }
+    },
+  );
 
   test('scope "app" refuses drags from another copy of the app', async () => {
     const right = mount("right", layoutWith("b", ["b1"]), {
@@ -232,28 +210,8 @@ describe("drag groups", () => {
 
     await act(async () => {});
 
-    const marker = {
-      appId: "other-app",
-      documentId: ":r0:",
-      dragId: "drag-2",
-      group: "desk",
-      id: "far",
-      kind: "tab",
-      origin: location.origin,
-      scope: "origin",
-    };
-
-    const transfer = fakeTransfer();
-
-    const hex = [...new TextEncoder().encode(JSON.stringify(marker))]
-      .map((byte) => byte.toString(16).padStart(2, "0"))
-      .join("");
-
-    transfer.setData(`${MARKER_PREFIX}${hex}`, "");
-
-    expect(fire(tabsetElement(right.container, "b"), "dragover", transfer).defaultPrevented).toBe(
-      false,
-    );
+    const target = tabsetElement(right.container, "b");
+    expect(fire(target, "dragover", remoteTransfer()).defaultPrevented).toBe(false);
   });
 });
 

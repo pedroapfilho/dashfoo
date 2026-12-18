@@ -106,13 +106,11 @@ type TargetOptions = { layerId: string; session: DragSession; tabsetId: string }
 
 const bindTarget = (element: HTMLElement, { layerId, session, tabsetId }: TargetOptions) => {
   let remoteNode: TransferNode | undefined;
-  let remoteDragId: string | null = null;
 
   const adopt = (marker: Marker): InternalSubject => {
     const subject = subjectOf(marker);
 
-    if (marker.appId !== appId() && marker.dragId !== remoteDragId) {
-      remoteDragId = marker.dragId;
+    if (marker.appId !== appId()) {
       remoteNode = undefined;
       setRemoteDocument({
         appId: marker.appId,
@@ -187,7 +185,6 @@ const bindTarget = (element: HTMLElement, { layerId, session, tabsetId }: Target
 
     session.drop();
     setRemoteDocument(null);
-    remoteDragId = null;
   };
 
   element.addEventListener("dragenter", handleDragOver);
